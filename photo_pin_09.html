@@ -438,6 +438,7 @@ body.touch .pnav{opacity:.65}
 .cvl{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
 .cvl canvas{position:absolute;display:block;transform-origin:0 0}
 .cvl canvas.lowc{z-index:0}
+.cvl .tl{position:absolute;inset:0;z-index:1;pointer-events:none}
 .cvl canvas.pdfc{z-index:1}
 .cvl canvas.inkc{z-index:3}
 .imgl{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -851,7 +852,7 @@ body.sv #pendView.on{display:flex}
       <h1>SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：191（2026/11/16）</div>
+      <div class="sub" id="verMsg">アプリの版：192（2026/11/18）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -2839,6 +2840,7 @@ function unloadSheet() {
   openQA(false); qaPos = null; qaPageIdx = 0;
   pg.forEach(s => { s.pdfC.width = s.pdfC.height = s.inkC.width = s.inkC.height = 0; s.rs = 0; if (s.lowC) { s.lowC.width = s.lowC.height = s.lowI.width = s.lowI.height = 0; s.lowRs = 0; } });
   if (offShared) { offShared.width = offShared.height = 0; offShared = null; }
+  clearTiles(); if (passC) { passC.width = passC.height = 0; passC = null; } clearTimeout(bgT);
   lastPage = -1;
 }
 function renderTabbar() {
@@ -3105,6 +3107,7 @@ function buildSheet() {
   sStage.style.height = docH + 'px';
   pg.forEach(s => { for (const c of [s.pdfC, s.inkC, s.lowC, s.lowI]) if (c) c.width = c.height = 0; });
   sStage.innerHTML = ''; cvLayer.innerHTML = ''; pg.length = 0;
+  tileCache.forEach(t => { t.vis = false; t.c.style.display = 'none'; });
   layout.forEach(L => {
     const d = document.createElement('div');
     d.className = 'pg';
@@ -3117,10 +3120,11 @@ function buildSheet() {
     const lc = document.createElement('canvas'), li = document.createElement('canvas');
     lc.width = lc.height = li.width = li.height = 0; lc.style.display = li.style.display = 'none';
     lc.className = li.className = 'lowc';
+    const tl = document.createElement('div'); tl.className = 'tl';     /* v192：PDFのタイルを置く入れ物 */
     cvLayer.appendChild(lc); cvLayer.appendChild(li);
-    cvLayer.appendChild(a); cvLayer.appendChild(b);
+    cvLayer.appendChild(tl); cvLayer.appendChild(b);
     sStage.appendChild(d);
-    pg.push({ el: d, pdfC: a, inkC: b, lowC: lc, lowI: li, lowRs: 0, rs: 0, rx: 0, ry: 0, rw: 0, rh: 0, busy: false });
+    pg.push({ el: d, pdfC: a, inkC: b, lowC: lc, lowI: li, tl, lowRs: 0, rs: 0, rx: 0, ry: 0, rw: 0, rh: 0, busy: false });
   });
   layoutImgs();
 }
@@ -3135,32 +3139,45 @@ function placeCanvas(c, x, y, w, h) {
 }
 function positionCanvases() {
   const r = wbox(), sc = sheetView.scale;
+  tileDocCheck();
+  const k = wantLevel();
   for (let slot = 0; slot < pg.length; slot++) {
     const s = pg[slot], L = layout[slot];
     if (!s || !L) continue;
     const px = sheetView.tx + L.x * sc, py = sheetView.ty + L.y * sc, pw = L.w * sc, ph = L.h * sc;
     const onScr = py < r.height + 4 && py + ph > -4 && px < r.width + 4 && px + pw > -4;
-    /* 細かい絵が見えている部分を全部覆っているときは、下絵は隠す（重ねる枚数を減らす） */
-    let covered = false;
-    if (s.rs && onScr) {
-      const hx = sheetView.tx + (L.x + s.rx) * sc, hy = sheetView.ty + (L.y + s.ry) * sc;
-      covered = hx <= Math.max(px, 0) + 1 && hy <= Math.max(py, 0) + 1
-        && hx + s.rw * sc >= Math.min(px + pw, r.width) - 1 && hy + s.rh * sc >= Math.min(py + ph, r.height) - 1;
+    /* 粗い下絵（ページ全体） */
+    if (s.lowRs && onScr) { placeCanvas(s.lowC, px, py, pw, ph); if (s.lowI.width) placeCanvas(s.lowI, px, py, pw, ph); else if (s.lowI.style.display !== 'none') s.lowI.style.display = 'none'; }
+    else if (s.lowC.style.display !== 'none' || s.lowI.style.display !== 'none') s.lowC.style.display = s.lowI.style.display = 'none';
+    /* 細かい絵（タイル）：今の倍率の段と、その前後の段で覚えているものを並べる。細かい段ほど上 */
+    const set = tilesOfPi.get(L.pi);
+    if (set) for (const t of set) {
+      let show = onScr && t.k >= k - 4 && t.k <= k + 1;
+      let x0, y0, x1, y1;
+      if (show) {
+        x0 = Math.round(sheetView.tx + (L.x + t.x) * sc); x1 = Math.round(sheetView.tx + (L.x + t.x + t.w) * sc);
+        y0 = Math.round(sheetView.ty + (L.y + t.y) * sc); y1 = Math.round(sheetView.ty + (L.y + t.y + t.h) * sc);
+        show = x1 > -2 && y1 > -2 && x0 < r.width + 2 && y0 < r.height + 2 && x1 > x0 && y1 > y0;
+      }
+      if (show) {
+        if (t.c.parentNode !== s.tl) s.tl.appendChild(t.c);
+        placeCanvas(t.c, x0, y0, x1 - x0, y1 - y0);
+        if (!t.vis) { t.vis = true; tileCache.delete(t.key); tileCache.set(t.key, t); }   /* 使った順に並べ直す */
+      } else if (t.vis) { t.vis = false; t.c.style.display = 'none'; }
     }
-    if (s.lowRs && onScr && !covered) { placeCanvas(s.lowC, px, py, pw, ph); placeCanvas(s.lowI, px, py, pw, ph); }
-    else if (s.lowC.style.display !== 'none') s.lowC.style.display = s.lowI.style.display = 'none';
+    /* 手書き */
     if (!s.rs) {
-      if (s.pdfC.style.display !== 'none') s.pdfC.style.display = s.inkC.style.display = 'none';
+      if (s.inkC.style.display !== 'none') s.inkC.style.display = 'none';
       continue;
     }
     const x = sheetView.tx + (L.x + s.rx) * sc;
     const y = sheetView.ty + (L.y + s.ry) * sc;
     const w = s.rw * sc, h = s.rh * sc;
     if (!(y < r.height + 4 && y + h > -4 && x < r.width + 4 && x + w > -4)) {
-      if (s.pdfC.style.display !== 'none') s.pdfC.style.display = s.inkC.style.display = 'none';
+      if (s.inkC.style.display !== 'none') s.inkC.style.display = 'none';
       continue;
     }
-    placeCanvas(s.pdfC, x, y, w, h); placeCanvas(s.inkC, x, y, w, h);
+    placeCanvas(s.inkC, x, y, w, h);
   }
   positionImgs();
 }
@@ -3219,76 +3236,291 @@ function needsRender(slot) {
   return !(x1 >= s.rx - .5 && y1 >= s.ry - .5
         && x2 <= s.rx + s.rw + .5 && y2 <= s.ry + s.rh + .5);
 }
+/* =========================================================
+   v192：Adobe のような描き方
+   ・図面を 1024px 四方の「タイル」に分け、倍率の段（2倍ごと）ごとに描いて覚えておく
+     → 一度描いた所は、動かしても拡大・縮小しても描き直さない
+   ・PDFの描画は1回ごとの手間がページの線の数で決まる（範囲を狭めても速くならない）
+     → 1回でなるべく広く描いて、タイルに切り分ける
+   ・指やマウスで動かしている間は描画を一時停止（引っかからない）。止まったら続きから
+   ・ページ全体の下絵は端末に保存し、次からはすぐ出す。暇なときに全ページ分を先に作る
+   ========================================================= */
+const TOUCH_DEV = (navigator.maxTouchPoints || 0) > 0;
+const TILE = 1024;
+const PASS_W = TOUCH_DEV ? 3072 : 4096, PASS_H = TOUCH_DEV ? 2048 : 4096;   /* 1回で描く最大の大きさ */
+const TILE_BUDGET = TOUCH_DEV ? 30 : 110;                                    /* 覚えておくタイルの数（1枚4MB） */
+const LOW_KEEP = TOUCH_DEV ? 2 : 4;                                          /* 下絵を手元に置く前後のページ数 */
+const tileCache = new Map();          /* key → タイル（並び順＝使った順） */
+const tilesOfPi = new Map();          /* 実ページ → タイルの集まり */
+let tileDoc = null, passC = null;
+function lvlRs(k) { return Math.pow(2, k); }
+function wantLevel() { return Math.min(9, Math.ceil(Math.log2(Math.max(.01, sheetView.scale * PDF_DPR) / 1.15))); }
+function dropTile(t) {
+  tileCache.delete(t.key);
+  const set = tilesOfPi.get(t.pi); if (set) { set.delete(t); if (!set.size) tilesOfPi.delete(t.pi); }
+  t.c.width = t.c.height = 0; t.c.remove();
+}
+function clearTiles() { [...tileCache.values()].forEach(dropTile); }
+function tileDocCheck() { if (tileDoc !== pdfDoc) { clearTiles(); tileDoc = pdfDoc; } }
+function tileEvict() {
+  if (tileCache.size <= TILE_BUDGET) return;
+  for (const t of [...tileCache.values()]) {
+    if (tileCache.size <= TILE_BUDGET) break;
+    if (!t.vis) dropTile(t);
+  }
+}
+/* 見えている範囲のタイル番号（m＝まわりに何枚分の余裕を足すか） */
+function tileRange(slot, k, m) {
+  const L = layout[slot], r = wbox(), sc = sheetView.scale, rs = lvlRs(k);
+  if (!L || !r.width) return null;
+  const vx0 = (-sheetView.tx) / sc - L.x, vy0 = (-sheetView.ty) / sc - L.y;
+  const vx1 = vx0 + r.width / sc, vy1 = vy0 + r.height / sc;
+  if (vx1 <= 0 || vy1 <= 0 || vx0 >= L.w || vy0 >= L.h) return null;
+  const nx = Math.ceil(L.w * rs / TILE), ny = Math.ceil(L.h * rs / TILE);
+  return {
+    nx, ny,
+    x0: clamp(Math.floor(Math.max(0, vx0) * rs / TILE) - m, 0, nx - 1), x1: clamp(Math.floor((Math.min(L.w, vx1) * rs - 1e-6) / TILE) + m, 0, nx - 1),
+    y0: clamp(Math.floor(Math.max(0, vy0) * rs / TILE) - m, 0, ny - 1), y1: clamp(Math.floor((Math.min(L.h, vy1) * rs - 1e-6) / TILE) + m, 0, ny - 1),
+    cx: clamp(Math.floor(((vx0 + vx1) / 2) * rs / TILE), 0, nx - 1), cy: clamp(Math.floor(((vy0 + vy1) / 2) * rs / TILE), 0, ny - 1)
+  };
+}
+const tKey = (pi, k, tx, ty) => pi + '|' + k + '|' + tx + '|' + ty;
+/* 次に1回で描く範囲を決める。足りないタイルのうち画面の真ん中に近いものから、描ける大きさいっぱいまで広げる */
+function planPass(slot, k, m) {
+  const L = layout[slot]; if (!L) return null;
+  if (lvlRs(k) <= lowRsOf(L) * 1.25) return null;          /* 下絵で足りる倍率 */
+  const R = tileRange(slot, k, m); if (!R) return null;
+  if (m && (R.x1 - R.x0 + 1) * (R.y1 - R.y0 + 1) > TILE_BUDGET * .6) return null;   /* 覚えきれない分の先読みはしない */
+  let seed = null, best = Infinity;
+  for (let ty = R.y0; ty <= R.y1; ty++) for (let tx = R.x0; tx <= R.x1; tx++) {
+    if (tileCache.has(tKey(L.pi, k, tx, ty))) continue;
+    const d = Math.abs(tx - R.cx) + Math.abs(ty - R.cy);
+    if (d < best) { best = d; seed = [tx, ty]; }
+  }
+  if (!seed) return null;
+  const mw = Math.floor(PASS_W / TILE), mh = Math.floor(PASS_H / TILE);
+  const b = { x0: seed[0], x1: seed[0], y0: seed[1], y1: seed[1] };
+  const grow = (lim) => {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      if (b.y1 - b.y0 + 1 < mh && b.y1 < lim.y1) { b.y1++; moved = true; }
+      if (b.y1 - b.y0 + 1 < mh && b.y0 > lim.y0) { b.y0--; moved = true; }
+      if (b.x1 - b.x0 + 1 < mw && b.x1 < lim.x1) { b.x1++; moved = true; }
+      if (b.x1 - b.x0 + 1 < mw && b.x0 > lim.x0) { b.x0--; moved = true; }
+    }
+  };
+  grow(R);                                                                    /* まず見えている範囲（＋余裕） */
+  grow({ x0: Math.max(0, R.x0 - 2), x1: Math.min(R.nx - 1, R.x1 + 2), y0: Math.max(0, R.y0 - 2), y1: Math.min(R.ny - 1, R.y1 + 2) });   /* 余った分はまわりへ */
+  return b;
+}
+function passStale(slot, k) {
+  if (!pg[slot] || !layout[slot]) return true;
+  if (Math.abs(wantLevel() - k) > 1) return true;                            /* 大きく拡大・縮小した */
+  return visiblePages().indexOf(slot) < 0;                                   /* そのページが画面から外れた */
+}
+function runPass(slot, k, b) {
+  const s0 = pg[slot];
+  return pdfTask(async () => {
+    const L = layout[slot];
+    if (!L || pg[slot] !== s0 || !pdfDoc || tileDoc !== pdfDoc) return false;
+    if (passStale(slot, k)) return false;
+    const rs = lvlRs(k), pxW = Math.ceil(L.w * rs), pxH = Math.ceil(L.h * rs);
+    const X0 = b.x0 * TILE, Y0 = b.y0 * TILE;
+    const W = Math.min((b.x1 + 1) * TILE, pxW) - X0, H = Math.min((b.y1 + 1) * TILE, pxH) - Y0;
+    if (W <= 0 || H <= 0) return false;
+    if (!passC) passC = document.createElement('canvas');
+    if (passC.width !== PASS_W || passC.height !== PASS_H) { passC.width = PASS_W; passC.height = PASS_H; }
+    const ctx = passC.getContext('2d');
+    if (!ctx) throw new Error('キャンバスを用意できませんでした（メモリ不足）');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    const page = await pdfDoc.getPage(L.pi + 1);
+    const ok = await runRender(page, { canvasContext: ctx, viewport: page.getViewport({ scale: rs }), transform: [1, 0, 0, 1, -X0, -Y0] }, () => passStale(slot, k));
+    if (!ok || pg[slot] !== s0 || tileDoc !== pdfDoc) return false;
+    let set = tilesOfPi.get(L.pi); if (!set) tilesOfPi.set(L.pi, set = new Set());
+    for (let ty = b.y0; ty <= b.y1; ty++) for (let tx = b.x0; tx <= b.x1; tx++) {
+      const key = tKey(L.pi, k, tx, ty);
+      if (tileCache.has(key)) continue;
+      const cw = Math.min(TILE, pxW - tx * TILE), ch = Math.min(TILE, pxH - ty * TILE);
+      if (cw <= 0 || ch <= 0) continue;
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      c.style.display = 'none'; c.style.zIndex = String(k + 20);
+      const cx = c.getContext('2d'); if (!cx) continue;
+      cx.drawImage(passC, tx * TILE - X0, ty * TILE - Y0, cw, ch, 0, 0, cw, ch);
+      const t = { key, pi: L.pi, k, tx, ty, c, x: tx * TILE / rs, y: ty * TILE / rs, w: cw / rs, h: ch / rs, vis: false };
+      tileCache.set(key, t); set.add(t);
+    }
+    positionCanvases();
+    tileEvict();
+    return true;
+  });
+}
+/* 手書きの層（軽いので、見えている範囲をすぐ描き直す） */
+function inkRegion(slot) {
+  const s = pg[slot]; if (!s || !layout[slot]) return;
+  const { g, rs } = targetRs(slot);
+  const W = Math.max(CANVAS_Q, Math.ceil(g.rw * rs / CANVAS_Q) * CANVAS_Q);
+  const H = Math.max(CANVAS_Q, Math.ceil(g.rh * rs / CANVAS_Q) * CANVAS_Q);
+  if (s.inkC.width !== W || s.inkC.height !== H) { s.inkC.width = W; s.inkC.height = H; }
+  s.rs = rs; s.rx = g.rx; s.ry = g.ry; s.rw = W / rs; s.rh = H / rs;
+  redrawInk(slot);
+}
+let rvBusy = false;
 async function renderVisible() {
   if (!proj || !layout.length || !sheetOn()) return;
+  if (rvBusy) { renderAgain = true; return; }
+  rvBusy = true;
+  try { await renderVisibleInner(); } catch (err) { console.warn(err); }
+  finally { rvBusy = false; }
+  if (renderAgain) { renderAgain = false; scheduleRerender(); }
+}
+async function renderVisibleInner() {
+  tileDocCheck();
   const vis = visiblePages();
+  /* 手書きの層 */
   pg.forEach((s, i) => {
-    if (vis.indexOf(i) < 0 && s.rs && !s.busy) {
-      redrawLowInk(i);
-      s.pdfC.width = s.pdfC.height = s.inkC.width = s.inkC.height = 0;
-      s.rs = 0;
-      s.pdfC.style.display = s.inkC.style.display = 'none';
-      /* pdf.js が抱えている展開済みデータも捨てる */
-      const L = layout[i];
-      if (L && pdfDoc) pdfDoc.getPage(L.pi + 1).then(p => { try { p.cleanup(); } catch (e) { } });
-    }
+    if (vis.indexOf(i) < 0 && s.rs) { s.inkC.width = s.inkC.height = 0; s.rs = 0; s.inkC.style.display = 'none'; }
   });
-  for (const i of vis) {
-    const s = pg[i];
-    if (s.busy) { renderAgain = true; continue; }   /* 描画中なら、終わってからもう一度 */
-    if (!needsRender(i)) continue;
-    s.busy = true;
-    try { await renderOne(i); } catch (err) { console.warn(err); }
-    s.busy = false;
+  for (const i of vis) if (needsRender(i)) inkRegion(i);
+  positionCanvases();
+  const r = wbox(), cy = (r.height / 2 - sheetView.ty) / sheetView.scale;
+  const order = vis.slice().sort((a, b) => Math.abs(layout[a].y + layout[a].h / 2 - cy) - Math.abs(layout[b].y + layout[b].h / 2 - cy));
+  const halt = () => writingNow() || performance.now() - viewMovedAt < 120;
+  /* 1) 見えているページの下絵（保存済みならすぐ出る） */
+  for (const i of order) {
+    if (halt()) { scheduleRerender(); return; }
+    if (pg[i] && !pg[i].lowRs && !pg[i].lowBusy) await renderLow(i);
   }
-  /* 前後のページの粗い下絵を用意（離れたページの下絵は捨てる） */
+  /* 2) 細かい絵：見えている所 → まわり1枚分 */
+  for (const m of [0, 1]) for (const i of order) {
+    for (let guard = 0; guard < 16; guard++) {
+      if (halt()) { scheduleRerender(); return; }
+      const k = wantLevel(), b = planPass(i, k, m);
+      if (!b) break;
+      if (!await runPass(i, k, b)) { scheduleRerender(); return; }
+    }
+  }
+  /* 3) 前後のページの下絵。離れたページの下絵は手放す */
   if (vis.length) {
-    const lo = Math.max(0, Math.min(...vis) - 1), hi = Math.min(pg.length - 1, Math.max(...vis) + 1);
+    const lo = Math.max(0, Math.min(...vis) - LOW_KEEP), hi = Math.min(pg.length - 1, Math.max(...vis) + LOW_KEEP);
     pg.forEach((s, i) => {
-      if ((i < lo - 1 || i > hi + 1) && s.lowRs && !s.lowBusy) { s.lowC.width = s.lowC.height = s.lowI.width = s.lowI.height = 0; s.lowRs = 0; s.lowC.style.display = s.lowI.style.display = 'none'; }
+      if ((i < lo - 1 || i > hi + 1) && s.lowRs && !s.lowBusy) {
+        s.lowC.width = s.lowC.height = s.lowI.width = s.lowI.height = 0; s.lowRs = 0; s.lowC.style.display = s.lowI.style.display = 'none';
+        const L = layout[i]; if (L && pdfDoc) pdfDoc.getPage(L.pi + 1).then(p => { try { p.cleanup(); } catch (e) { } });
+      }
     });
-    const order = [];
-    for (let i = lo; i <= hi; i++) order.push(i);
-    order.sort((a, b) => (vis.indexOf(a) < 0) - (vis.indexOf(b) < 0));      /* 見えていないページ（次・前）を先に */
-    order.reverse();
-    for (const i of order) {
-      if (writingNow() || performance.now() - viewMovedAt < 140) { scheduleRerender(); break; }
+    const near = [];
+    for (let i = lo; i <= hi; i++) if (vis.indexOf(i) < 0) near.push(i);
+    const c0 = (Math.min(...vis) + Math.max(...vis)) / 2;
+    near.sort((a, b) => Math.abs(a - c0) - Math.abs(b - c0));
+    for (const i of near) {
+      if (halt()) { scheduleRerender(); return; }
       if (pg[i] && !pg[i].lowRs && !pg[i].lowBusy) await renderLow(i);
     }
   }
-  /* 描いている間に拡大・移動されていたら、その状態でもう一度描く */
-  if (renderAgain || visiblePages().some(i => pg[i] && !pg[i].busy && needsRender(i))) {
-    renderAgain = false;
-    scheduleRerender();
-  }
+  /* 描いている間に拡大・移動されていたら、その状態でもう一度 */
+  if (visiblePages().some(i => needsRender(i) || planPass(i, wantLevel(), 0))) scheduleRerender();
+  else bgSchedule();
 }
-const LOW_MAXPX = (navigator.maxTouchPoints || 0) > 0 ? 2.2e6 : 4e6;
+/* ---- ページ全体の下絵：端末に保存して使い回す ---- */
+const LOW_MAXPX = TOUCH_DEV ? 2.2e6 : 4e6;
+function lowRsOf(L) { return Math.round(Math.min(2, Math.sqrt(LOW_MAXPX / (L.w * L.h))) * 1000) / 1000; }
+let lowIdx = null, lowIdxKey = '';
+function pdfSig() {
+  try { return (pdfDoc.fingerprints || []).join('|') + '#' + pdfDoc.numPages; } catch (e) { return ''; }
+}
+async function lowIdxGet() {
+  const key = proj.id + '@' + pdfSig();
+  if (lowIdxKey !== key) {
+    lowIdxKey = key;
+    const v = await DB.get('files', proj.id + '::lowidx').catch(() => null);
+    lowIdx = v && v.sig === pdfSig() ? v : { sig: pdfSig(), p: {} };
+  }
+  return lowIdx;
+}
+function lowStore(pid, pi, rs, c) {
+  const idx = lowIdx, key = lowIdxKey;
+  return new Promise(res => {
+    try {
+      c.toBlob(b => {
+        if (!b || lowIdxKey !== key) { res(); return; }
+        DB.put('files', b, pid + '::low::' + pi)
+          .then(() => { idx.p[pi] = rs; return DB.put('files', idx, pid + '::lowidx'); })
+          .catch(() => { }).then(res);
+      }, 'image/jpeg', .9);
+    } catch (e) { res(); }
+  });
+}
+async function lowLoad(pi, rs) {
+  const idx = await lowIdxGet();
+  if (idx.p[pi] !== rs) return null;
+  const b = await DB.get('files', proj.id + '::low::' + pi).catch(() => null);
+  if (!b) return null;
+  try { return await createImageBitmap(b); } catch (e) { return null; }
+}
 function renderLow(slot) {
   const s = pg[slot]; if (!s) return Promise.resolve();
   s.lowBusy = true;
   return pdfTask(async () => {
     const L = layout[slot];
     if (!L || pg[slot] !== s || !pdfDoc) return;
-    if (performance.now() - viewMovedAt < 140) { scheduleRerender(); return; }   /* 動かしている最中は後回し */
-    let rs = Math.max(.2, (baseScale || .3) * PDF_DPR);
-    rs = Math.min(rs, Math.sqrt(LOW_MAXPX / (L.w * L.h)));
+    const rs = lowRsOf(L), pid = proj.id;
     const W = Math.max(1, Math.round(L.w * rs)), H = Math.max(1, Math.round(L.h * rs));
-    const page = await pdfDoc.getPage(L.pi + 1);
-    if (s.lowC.width !== W || s.lowC.height !== H) { s.lowC.width = s.lowI.width = W; s.lowC.height = s.lowI.height = H; }
+    const bm = await lowLoad(L.pi, rs);
+    if (pg[slot] !== s) { if (bm && bm.close) bm.close(); return; }
+    if (s.lowC.width !== W || s.lowC.height !== H) { s.lowC.width = W; s.lowC.height = H; }
     const c = s.lowC.getContext('2d'); if (!c) return;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-    if (!await runRender(page, { canvasContext: c, viewport: page.getViewport({ scale: rs }) })) { s.lowC.width = s.lowC.height = s.lowI.width = s.lowI.height = 0; scheduleRerender(); return; }
+    if (bm) { c.drawImage(bm, 0, 0, W, H); if (bm.close) bm.close(); }
+    else {
+      const page = await pdfDoc.getPage(L.pi + 1);
+      if (!await runRender(page, { canvasContext: c, viewport: page.getViewport({ scale: rs }) })) { s.lowC.width = s.lowC.height = 0; scheduleRerender(); return; }
+      if (pg[slot] !== s) return;
+      lowStore(pid, L.pi, rs, s.lowC);
+    }
     s.lowRs = rs;
     redrawLowInk(slot);
     positionCanvases();
   }).catch(e => console.warn(e)).finally(() => { s.lowBusy = false; });
 }
+/* 暇なとき（1.5秒さわらない）に、まだ保存していないページの下絵を作って保存しておく → ページ移動がすぐになる */
+let bgT = null, bgC = null;
+function bgSchedule(ms) { clearTimeout(bgT); bgT = setTimeout(bgTick, ms || 1500); }
+async function bgTick() {
+  if (!proj || !pdfDoc || !layout.length || !sheetOn()) return;
+  if (rvBusy || writingNow() || performance.now() - viewMovedAt < 1200) { bgSchedule(); return; }
+  if (layout.length > 300) return;
+  const idx = await lowIdxGet();
+  const cur = curSlot();
+  const todo = layout.map((L, slot) => ({ L, slot })).filter(o => idx.p[o.L.pi] !== lowRsOf(o.L))
+    .sort((a, b) => Math.abs(a.slot - cur) - Math.abs(b.slot - cur));
+  if (!todo.length) return;
+  const { L } = todo[0], pid = proj.id, doc = pdfDoc;
+  await pdfTask(async () => {
+    if (doc !== pdfDoc || !proj || proj.id !== pid) return;
+    const rs = lowRsOf(L), W = Math.max(1, Math.round(L.w * rs)), H = Math.max(1, Math.round(L.h * rs));
+    if (!bgC) bgC = document.createElement('canvas');
+    bgC.width = W; bgC.height = H;
+    const c = bgC.getContext('2d'); if (!c) return;
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const page = await pdfDoc.getPage(L.pi + 1);
+    if (!await runRender(page, { canvasContext: c, viewport: page.getViewport({ scale: rs }) }, () => doc !== pdfDoc)) return;
+    await lowStore(pid, L.pi, rs, bgC);
+    const sl = slotOf[L.pi];
+    if (sl === undefined || Math.abs(sl - cur) > LOW_KEEP + 1) { try { page.cleanup(); } catch (e) { } }
+  }).catch(e => console.warn(e));
+  if (bgC) { bgC.width = bgC.height = 0; }
+  bgSchedule(300);
+}
 function redrawLowInk(slot) {
   const s = pg[slot]; if (!s || !s.lowRs || !layout[slot]) return;
-  const i = layout[slot].pi, c = s.lowI.getContext('2d'); if (!c) return;
+  const i = layout[slot].pi, list = inkOf(i);
+  if (!list.length) { if (s.lowI.width) { s.lowI.width = s.lowI.height = 0; s.lowI.style.display = 'none'; } return; }   /* 手書きのないページは用意しない（メモリ節約） */
+  if (s.lowI.width !== s.lowC.width || s.lowI.height !== s.lowC.height) { s.lowI.width = s.lowC.width; s.lowI.height = s.lowC.height; }
+  const c = s.lowI.getContext('2d'); if (!c) return;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.lowI.width, s.lowI.height);
   c.setTransform(s.lowRs, 0, 0, s.lowRs, 0, 0);
-  const list = inkOf(i);
   for (let Ly = 0; Ly < 3; Ly++) {
     if (!vis.L[Ly]) continue;
     const okInk = effVis(i, 'ink'), okFill = effVis(i, 'fill');
@@ -3298,17 +3530,27 @@ function redrawLowInk(slot) {
       paintStroke(c, st);
     }
   }
+  positionCanvases();
 }
-/* 描いている途中のPDF描画。図面を動かしたら途中でやめる（動かしている間の引っかかり防止） */
+/* 描いている途中のPDF描画。動かしている間・書いている間は一時停止し、止まったら続きから描く。
+   stale() が true になったら（もう要らない絵になったら）やめる */
 const liveRenders = new Set();
 function cancelRenders() {
   if (!liveRenders.size) return;
   liveRenders.forEach(t => { try { t.cancel(); } catch (e) { } });
   liveRenders.clear();
 }
-function runRender(page, opt) {
+function runRender(page, opt, stale) {
   const t = page.render(opt);
   liveRenders.add(t);
+  t.onContinue = cont => {
+    const go = () => {
+      if (stale && stale()) { try { t.cancel(); } catch (e) { } return; }
+      if (performance.now() - viewMovedAt < 150 || writingNow()) { setTimeout(go, 70); return; }
+      cont();
+    };
+    go();
+  };
   return t.promise.then(() => { liveRenders.delete(t); return true; }, e => {
     liveRenders.delete(t);
     if (e && e.name === 'RenderingCancelledException') return false;
@@ -3598,10 +3840,10 @@ function scheduleRerender() {
   clearTimeout(rrT);
   const tick = () => {
     if (writingNow()) { rrT = setTimeout(tick, 400); return; }   /* 書いている間はPDFを描き直さない */
-    if (performance.now() - viewMovedAt < 140) { rrT = setTimeout(tick, 120); return; }   /* 指で動かしている最中は描かない（引っかかり防止） */
+    if (performance.now() - viewMovedAt < 120) { rrT = setTimeout(tick, 50); return; }   /* 指で動かしている最中は描かない（引っかかり防止） */
     if (sheetOn()) renderVisible();
   };
-  rrT = setTimeout(tick, 180);
+  rrT = setTimeout(tick, 70);
 }
 
 function fitSheet() {
@@ -5090,7 +5332,7 @@ const sSurf = attachSurface(sWrap, sStage, sheetView, {
   get maxScale() { return Math.max(30, (baseScale || .3) * 100); },   /* 全体表示の100倍まで */
   wheelPan: true,
   clamp: clampSheet,
-  onView: () => { if (fixT) flushLive(); viewDirty = true; viewMovedAt = performance.now(); cancelRenders();
+  onView: () => { if (fixT) flushLive(); viewDirty = true; viewMovedAt = performance.now();
     positionCanvases(); positionPins(); if (typeof positionP360 === 'function') positionP360(); positionZooms(); positionNotes(); positionMarks(); updatePageLabel(); scheduleRerender(); if (typeof updateHBar === 'function') updateHBar(); },
   settled: () => { if (viewDirty) { viewDirty = false; renderVisible(); } },
   tapMode: () => pendingQueue.length > 0 || noteMode || !!aimM || (typeof shoot360 !== 'undefined' && shoot360),
@@ -5183,6 +5425,7 @@ const sSurf = attachSurface(sWrap, sStage, sheetView, {
         c.setTransform(s.rs, 0, 0, s.rs, -s.rx * s.rs, -s.ry * s.rs);
         paintStroke(c, h.st);
       }
+      if (s && s.lowRs) { lowInkDirty.add(h.slot); clearTimeout(lowInkT); lowInkT = setTimeout(() => { lowInkDirty.forEach(k => redrawLowInk(k)); lowInkDirty.clear(); }, 300); }   /* 下絵の手書きも */
       liveClear(sWrap);
       if (needsOrderFix(h.i)) scheduleOrderFix(h.slot);
       scheduleMarks();
