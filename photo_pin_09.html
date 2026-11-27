@@ -686,13 +686,14 @@ body.sv #pendView.on{display:flex}
 .th span{display:block;text-align:center;font-size:11px;color:var(--text-dim);margin-top:3px}
 .th.cur canvas{box-shadow:0 0 0 2.5px var(--amber),0 2px 8px rgba(0,0,0,.5)}
 .th.cur span{color:var(--amber);font-weight:700}
-/* v201：ページごとのメモ（10文字まで） */
-.th .thlab{margin:3px 2px 0;padding:3px 5px;min-height:22px;border-radius:6px;border:1px solid transparent;
-  font-size:12px;line-height:1.35;color:var(--text);text-align:center;word-break:break-all;cursor:text}
-.th .thlab.empty{color:var(--text-dim);opacity:.55;font-size:11px;border-style:dashed;border-color:var(--line)}
-.th.cur .thlab:not(.empty){color:#ffd27a;font-weight:700}
-.th .thlab input{width:100%;box-sizing:border-box;height:26px;font:inherit;font-size:13px;padding:0 5px;border-radius:5px;
-  border:1.5px solid var(--amber);background:#0e1318;color:#fff;outline:none;text-align:center}
+/* v201/v203：ページごとのメモ（10文字まで）。iPadでキーボードが確実に出るよう、最初から本物の入力欄を置く */
+.th textarea.thlab{display:block;width:calc(100% - 4px);box-sizing:border-box;margin:3px 2px 0;padding:3px 5px;min-height:24px;
+  resize:none;overflow:hidden;font:inherit;font-size:12px;line-height:1.35;text-align:center;word-break:break-all;
+  color:var(--text);background:transparent;border:1px solid transparent;border-radius:6px;outline:none;-webkit-appearance:none;cursor:text}
+.th textarea.thlab.empty{border:1px dashed var(--line)}
+.th textarea.thlab::placeholder{color:var(--text-dim);opacity:.6;font-size:11px}
+.th textarea.thlab:focus{border:1.5px solid var(--amber);background:#0e1318;color:#fff}
+.th.cur textarea.thlab:not(.empty):not(:focus){color:#ffd27a;font-weight:700}
 .selov{position:absolute;inset:0;z-index:45;display:none;touch-action:none;cursor:crosshair;background:rgba(8,12,16,.3)}
 .selov.on{display:block}
 .selhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
@@ -870,7 +871,7 @@ body.sv #pendView.on{display:flex}
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：202（2026/11/27）</div>
+      <div class="sub" id="verMsg">アプリの版：203（2026/11/27）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -4147,35 +4148,41 @@ function markThumb() {
 
 /* v201：ページ一覧の各ページに、内容がわかる10文字までのメモを付ける（図面のデータとして保存・エクスポートにも入る） */
 const PAGE_LABEL_MAX = 10;
-function editPageLabel(i, lb, paint) {
-  if (lb.querySelector('input')) return;
-  const p = proj.pages[i]; if (!p) return;
-  lb.classList.remove('empty'); lb.textContent = '';
-  const inp = document.createElement('input');
-  inp.type = 'text'; inp.maxLength = PAGE_LABEL_MAX; inp.value = p.label || ''; inp.placeholder = `${PAGE_LABEL_MAX}文字まで`;
-  inp.enterKeyHint = 'done';
-  lb.appendChild(inp);
-  let done = false;
-  const fin = ok => {
-    if (done) return; done = true;
-    if (ok) {
-      const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, PAGE_LABEL_MAX);
-      if (v) p.label = v; else delete p.label;
-      save();
-    }
-    paint();
-  };
-  inp.addEventListener('keydown', e => {
+function pageLabelBox(i) {
+  const p = proj.pages[i];
+  const t = document.createElement('textarea');
+  t.className = 'thlab'; t.rows = 1; t.maxLength = PAGE_LABEL_MAX;
+  t.placeholder = '＋ 内容を入力'; t.value = (p && p.label) || '';
+  t.spellcheck = false; t.setAttribute('autocomplete', 'off'); t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'off');
+  t.enterKeyHint = 'done';
+  let orig = t.value;
+  const fit = () => { t.classList.toggle('empty', !t.value); t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 'px'; };
+  t._fit = fit;
+  /* タップしてもページ移動や図面の操作にしない */
+  ['pointerdown', 'pointerup', 'touchstart', 'mousedown', 'click', 'wheel'].forEach(ev => t.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+  t.addEventListener('focus', () => { orig = t.value; });
+  t.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.isComposing) return;                                         /* 日本語の変換中のEnterは確定に使う */
-    if (e.key === 'Enter') { e.preventDefault(); fin(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+    if (e.isComposing || e.keyCode === 229) return;                     /* 日本語の変換中のEnterは確定に使う */
+    if (e.key === 'Enter') { e.preventDefault(); t.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); t.value = orig; t.blur(); }
   });
-  inp.addEventListener('compositionend', () => { if (inp.value.length > PAGE_LABEL_MAX) inp.value = inp.value.slice(0, PAGE_LABEL_MAX); });
-  inp.addEventListener('input', () => { if (!inp.isComposing && inp.value.length > PAGE_LABEL_MAX) inp.value = inp.value.slice(0, PAGE_LABEL_MAX); });
-  inp.addEventListener('blur', () => fin(true));
-  ['pointerdown', 'click'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
-  inp.focus(); inp.select();
+  t.addEventListener('input', () => {
+    if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, '');
+    if (!t.isComposing && t.value.length > PAGE_LABEL_MAX) t.value = t.value.slice(0, PAGE_LABEL_MAX);
+    fit();
+  });
+  t.addEventListener('compositionend', () => { if (t.value.length > PAGE_LABEL_MAX) t.value = t.value.slice(0, PAGE_LABEL_MAX); fit(); });
+  t.addEventListener('blur', () => {
+    const v = t.value.replace(/\s+/g, ' ').trim().slice(0, PAGE_LABEL_MAX);
+    t.value = v; fit();
+    const q = proj && proj.pages[i]; if (!q) return;
+    if ((q.label || '') === v) return;
+    if (v) q.label = v; else delete q.label;
+    save();
+  });
+  fit();
+  return t;
 }
 async function buildThumbs() {
   thumbsEl.innerHTML = '';
@@ -4193,16 +4200,13 @@ async function buildThumbs() {
     const s = document.createElement('span');
     s.textContent = i + 1;
     d.appendChild(c); d.appendChild(s);
-    const lb = document.createElement('div');                           /* v201：ページの内容メモ */
-    lb.className = 'thlab';
-    const paint = () => { const v = p.label || ''; lb.textContent = v || '＋ 内容を入力'; lb.classList.toggle('empty', !v); lb.title = v; };
-    paint();
-    lb.onclick = e => { e.stopPropagation(); editPageLabel(i, lb, paint); };
+    const lb = pageLabelBox(i);                                         /* v201/v203：ページの内容メモ */
     d.insertBefore(lb, s);                                            /* v202：メモを上、ページ番号を下に */
     d.onclick = () => { goSlot(slot); markThumb(); };
     thumbsEl.appendChild(d);
   }
   markThumb();
+  requestAnimationFrame(() => thumbsEl.querySelectorAll('textarea.thlab').forEach(t => t._fit && t._fit()));
   for (let slot = 0; slot < n; slot++) {
     if (!thumbsOpen || !layout[slot]) return;
     try {
