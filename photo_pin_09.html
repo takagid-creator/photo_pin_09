@@ -686,6 +686,13 @@ body.sv #pendView.on{display:flex}
 .th span{display:block;text-align:center;font-size:11px;color:var(--text-dim);margin-top:3px}
 .th.cur canvas{box-shadow:0 0 0 2.5px var(--amber),0 2px 8px rgba(0,0,0,.5)}
 .th.cur span{color:var(--amber);font-weight:700}
+/* v201：ページごとのメモ（10文字まで） */
+.th .thlab{margin:3px 2px 0;padding:3px 5px;min-height:22px;border-radius:6px;border:1px solid transparent;
+  font-size:12px;line-height:1.35;color:var(--text);text-align:center;word-break:break-all;cursor:text}
+.th .thlab.empty{color:var(--text-dim);opacity:.55;font-size:11px;border-style:dashed;border-color:var(--line)}
+.th.cur .thlab:not(.empty){color:#ffd27a;font-weight:700}
+.th .thlab input{width:100%;box-sizing:border-box;height:26px;font:inherit;font-size:13px;padding:0 5px;border-radius:5px;
+  border:1.5px solid var(--amber);background:#0e1318;color:#fff;outline:none;text-align:center}
 .selov{position:absolute;inset:0;z-index:45;display:none;touch-action:none;cursor:crosshair;background:rgba(8,12,16,.3)}
 .selov.on{display:block}
 .selhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
@@ -863,7 +870,7 @@ body.sv #pendView.on{display:flex}
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：200（2026/11/27）</div>
+      <div class="sub" id="verMsg">アプリの版：202（2026/11/27）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -2717,6 +2724,7 @@ async function doReplace(aId, blob, newName, pb, sc, bId) {
     }
   }
 
+  pb.forEach((q, k) => { const o = (A.pages || [])[k]; if (o && o.label && q && !q.label) q.label = o.label; });   /* v201：ページのメモを引き継ぐ */
   A.pages = pb;
   A.name = newName;
   A.updatedAt = Date.now();
@@ -4137,6 +4145,38 @@ function markThumb() {
   if (thumbsOpen && ch[cs]) ch[cs].scrollIntoView({ block: 'nearest' });
 }
 
+/* v201：ページ一覧の各ページに、内容がわかる10文字までのメモを付ける（図面のデータとして保存・エクスポートにも入る） */
+const PAGE_LABEL_MAX = 10;
+function editPageLabel(i, lb, paint) {
+  if (lb.querySelector('input')) return;
+  const p = proj.pages[i]; if (!p) return;
+  lb.classList.remove('empty'); lb.textContent = '';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.maxLength = PAGE_LABEL_MAX; inp.value = p.label || ''; inp.placeholder = `${PAGE_LABEL_MAX}文字まで`;
+  inp.enterKeyHint = 'done';
+  lb.appendChild(inp);
+  let done = false;
+  const fin = ok => {
+    if (done) return; done = true;
+    if (ok) {
+      const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, PAGE_LABEL_MAX);
+      if (v) p.label = v; else delete p.label;
+      save();
+    }
+    paint();
+  };
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.isComposing) return;                                         /* 日本語の変換中のEnterは確定に使う */
+    if (e.key === 'Enter') { e.preventDefault(); fin(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+  });
+  inp.addEventListener('compositionend', () => { if (inp.value.length > PAGE_LABEL_MAX) inp.value = inp.value.slice(0, PAGE_LABEL_MAX); });
+  inp.addEventListener('input', () => { if (!inp.isComposing && inp.value.length > PAGE_LABEL_MAX) inp.value = inp.value.slice(0, PAGE_LABEL_MAX); });
+  inp.addEventListener('blur', () => fin(true));
+  ['pointerdown', 'click'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
+  inp.focus(); inp.select();
+}
 async function buildThumbs() {
   thumbsEl.innerHTML = '';
   const cw = Math.max(78, thumbW - 24);
@@ -4153,6 +4193,12 @@ async function buildThumbs() {
     const s = document.createElement('span');
     s.textContent = i + 1;
     d.appendChild(c); d.appendChild(s);
+    const lb = document.createElement('div');                           /* v201：ページの内容メモ */
+    lb.className = 'thlab';
+    const paint = () => { const v = p.label || ''; lb.textContent = v || '＋ 内容を入力'; lb.classList.toggle('empty', !v); lb.title = v; };
+    paint();
+    lb.onclick = e => { e.stopPropagation(); editPageLabel(i, lb, paint); };
+    d.insertBefore(lb, s);                                            /* v202：メモを上、ページ番号を下に */
     d.onclick = () => { goSlot(slot); markThumb(); };
     thumbsEl.appendChild(d);
   }
