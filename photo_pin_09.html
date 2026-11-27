@@ -822,6 +822,8 @@ body.sv #pendView.on{display:flex}
 .tri button{white-space:nowrap;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:#2a3441;color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .tri button[data-r]{background:#1f6fd1;border-color:#1f6fd1;color:#fff}
 .tri button.dng{background:transparent;color:#ff6b6b;border-color:#5a2a2a}
+
+#homeTitle{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 </style>
 </head>
 <body>
@@ -858,10 +860,10 @@ body.sv #pendView.on{display:flex}
 <section class="screen" id="home">
   <div class="body">
     <div class="hero">
-      <h1>SANEI_現場NOTE</h1>
+      <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：198（2026/11/27）</div>
+      <div class="sub" id="verMsg">アプリの版：200（2026/11/27）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -2305,11 +2307,11 @@ async function safetyInfo(ps) {
 
 /* =========================================================
    v196：ゴミ箱
-   ・図面を削除すると、すぐには消さずにゴミ箱へ（100日間）。ピン・写真・書き込み・録音などはそのまま残る
-   ・ホームの「ゴミ箱」から元に戻す／完全に削除。100日たったものは、アプリを開いたときに自動で消す
+   ・図面を削除すると、すぐには消さずにゴミ箱へ（50日間）。ピン・写真・書き込み・録音などはそのまま残る
+   ・ホームの「ゴミ箱」から元に戻す／完全に削除。50日たったものは、アプリを開いたときに自動で消す
    ・しくみ：図面の情報を「図面の一覧」から外して「id::__trash__」に移すだけ。写真などのファイルは動かさない
    ========================================================= */
-const TRASH_DAYS = 100, TRASH_SFX = '::__trash__';
+const TRASH_DAYS = 50, TRASH_SFX = '::__trash__';
 const CACHE_KEY = /::(low::|lowidx$|rt::|rtidx$)/;     /* 表示用の保存（作り直せる）は、ゴミ箱に入れるときに消す */
 async function trashProject(p) {
   const ti = tabs.findIndex(t => t.id === p.id);
@@ -2353,10 +2355,27 @@ async function trashAutoPurge() {
   const lim = Date.now() - TRASH_DAYS * 864e5;
   for (const t of await trashList()) if (t.at < lim) await trashPurge(t.p.id);
 }
+/* v199/v200：iPad（iPhone）ではゴミ箱ボタンを隠す。
+   ホームの一番上の「SANEI_現場NOTE」を5秒長押しすると、アプリを閉じるまで表示する */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1);
+let trashReveal = false;
+if (IS_IOS) {
+  const t = $('#homeTitle');
+  let tm = 0, st = null;
+  const stop = () => { clearTimeout(tm); tm = 0; st = null; };
+  t.addEventListener('pointerdown', e => {
+    stop(); st = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    tm = setTimeout(() => { stop(); if (!trashReveal) { trashReveal = true; trashButton(); toast2('ゴミ箱を表示しました'); } }, 5000);
+  });
+  t.addEventListener('pointermove', e => { if (st && e.pointerId === st.id && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 12) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => t.addEventListener(ev, stop));
+  t.addEventListener('contextmenu', e => e.preventDefault());
+}
 async function trashButton() {
   const b = $('#btnTrash'); if (!b) return;
   let n = 0; try { n = (await trashList()).length; } catch (e) { }
-  b.style.display = n ? '' : 'none';
+  if (IS_IOS && !trashReveal) { b.style.display = 'none'; return; }
+  b.style.display = (n || trashReveal) ? '' : 'none';
   b.querySelector('span').textContent = `ゴミ箱（${n}）`;
 }
 function trashDays(t) { return Math.max(0, Math.ceil((t.at + TRASH_DAYS * 864e5 - Date.now()) / 864e5)); }
@@ -10681,7 +10700,7 @@ try { if (localStorage.getItem('pp_uimode') === 'simple') setUiMode(true, true);
     $('#boot').classList.add('hide');
     show('home');
     drawHome();
-    setTimeout(() => trashAutoPurge().then(trashButton).catch(() => { }), 3000);   /* v196：期限（100日）を過ぎたゴミ箱の図面を消す */
+    setTimeout(() => trashAutoPurge().then(trashButton).catch(() => { }), 3000);   /* v196：期限（50日）を過ぎたゴミ箱の図面を消す */
   } catch (e) {
     $('#bootSpin').classList.add('hide');
     msg.innerHTML = '<b>起動できませんでした。</b><br><br>お使いのブラウザが古い可能性があります。'
