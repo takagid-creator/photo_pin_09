@@ -832,6 +832,11 @@ body.sv #pendView.on{display:flex}
 .tri button.dng{background:transparent;color:#ff6b6b;border-color:#5a2a2a}
 
 #homeTitle{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+
+/* v206：ドラッグ中の目印 */
+#p3DropHint{display:none;position:absolute;inset:8px;z-index:60;border:3px dashed #ffb020;border-radius:14px;background:rgba(255,176,32,.12);
+  align-items:center;justify-content:center;pointer-events:none;color:#ffd27a;font-size:20px;font-weight:800;text-align:center;line-height:1.6}
+#p360Pane.dragon #p3DropHint{display:flex}
 </style>
 </head>
 <body>
@@ -871,7 +876,7 @@ body.sv #pendView.on{display:flex}
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：203（2026/11/27）</div>
+      <div class="sub" id="verMsg">アプリの版：209（2026/11/27）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -7596,6 +7601,9 @@ function p360Pane() {
   el.querySelector('#p3Open').onclick = p3PickFolder;
   el.querySelectorAll('.p3kseg button').forEach(b => b.onclick = () => p3SetKind(b.dataset.k));
   el.appendChild(Object.assign(document.createElement('div'), { id: 'p3Pv' }));
+  const hint = Object.assign(document.createElement('div'), { id: 'p3DropHint' });
+  hint.innerHTML = 'ここで離すと読み込みます<br><span style="font-size:14px;font-weight:600">（フォルダ・画像）</span>';
+  el.appendChild(hint);
   p3WireBand(el.querySelector('#p360Grid'));
   p3WireDrop(el);
   return el;
@@ -7622,6 +7630,19 @@ function p3Show(v) {
 const p3DirsKey = () => '__p3dirs__';                 /* v191：履歴・ピン留めは「写真」「360°」共通 */
 const p3OldKey = () => p3Kind === 'photo' ? '__phdir__' : '__p360dir__';
 let p3DirChain = Promise.resolve();
+/* v208：フォルダの「履歴」の読み書きが止まっても、写真の読み込みは止めない（2.5秒で待つのをやめて先へ進む） */
+let p3SoftWarned = false;
+function p3Soft(pr, ms) {
+  return new Promise(res => {
+    let done = false;
+    const t = setTimeout(() => {
+      if (done) return; done = true; res(null);
+      console.warn('p3: 履歴の保存が応答しません');
+      if (!p3SoftWarned) { p3SoftWarned = true; setTimeout(() => toast(sToast, '（フォルダの履歴を残せませんでした。写真の読み込みは続けます）'), 1200); }
+    }, ms || (p3SoftWarned ? 300 : 2500));                         /* 一度止まったら、次からはすぐ先へ */
+    Promise.resolve(pr).then(v => { if (!done) { done = true; clearTimeout(t); res(v); } }, e => { if (!done) { done = true; clearTimeout(t); console.warn(e); res(null); } });
+  });
+}
 async function p3Dirs() {
   let list = await DB.get('files', p3DirsKey()).catch(() => null);
   if (!Array.isArray(list)) {                                                /* 前の版の「写真」「360°」別々の記憶をまとめて引き継ぐ */
@@ -7666,6 +7687,7 @@ async function p3Perm(h) {
   return p === 'granted';
 }
 async function p3ListLevel(dir) {                     /* 1階層分：写真の枚数とサブフォルダ（写真そのものは読まない） */
+  if (!dir || typeof dir.entries !== 'function') throw new Error('not a folder');
   let n = 0; const subs = [];
   for await (const [name, h] of dir.entries()) {
     if (h.kind === 'file') { if (p3Ext().test(name)) n++; }
@@ -7689,10 +7711,10 @@ async function p3OpenFolder(root) {
   try { lv = await p3ListLevel(root); }
   catch (e) { busy(false); toast(sToast, 'フォルダを開けませんでした'); return; }
   busy(false);
-  await p3Remember(root, lv.n, lv.subs.length);
+  await p3Soft(p3Remember(root, lv.n, lv.subs.length));
   if (!lv.subs.length) { await p3OpenPhotos(root, [], root); return; }
   /* 中にフォルダがある → フォルダ一覧に戻り、このフォルダを開いた状態にする */
-  const r = await p3Rec(root);
+  const r = await p3Soft(p3Rec(root));
   if (r) { p3TreeOpen.add('h|' + p3IdOf(r) + ':'); p3LvCache.set(p3Kind + '|' + p3IdOf(r) + ':', lv); }
   p3TreeMark = null;
   p3GoHome(false);
@@ -7704,16 +7726,16 @@ async function p3OpenPhotos(root, path, dir) {
   catch (e) { busy(false); toast(sToast, '読み込めませんでした'); return; }
   busy(false);
   if (!out.length) { toast(sToast, 'このフォルダには' + p3Word() + 'がありません'); return; }
-  /* 開いたフォルダを履歴に残す（サブフォルダも1件として。大元は日時だけ新しく） */
-  const rr = await p3Rec(root);
+  /* 開いたフォルダを履歴に残す（サブフォルダも1件として。大元は日時だけ新しく）。止まっても写真は出す */
+  const rr = await p3Soft(p3Rec(root));
   let where;
   if (path.length) {
     where = ((rr && rr.memo) || root.name) + (path.length > 1 ? ' ／ ' + path.slice(0, -1).join(' ／ ') : '') + ' の中';
     let sub; try { sub = (await p3ListLevel(dir)).subs.length; } catch (e) { }
-    await p3Remember(root);
-    await p3Remember(dir, out.length, sub, where);
-  } else await p3Remember(root, out.length);
-  const me = await p3Rec(dir);
+    await p3Soft(p3Remember(root));
+    await p3Soft(p3Remember(dir, out.length, sub, where));
+  } else await p3Soft(p3Remember(root, out.length));
+  const me = await p3Soft(p3Rec(dir));
   p360Take && p360Take(out, { name: dir.name, memo: me ? me.memo : '', where, root, path });
 }
 /* ［📁 フォルダ］：フォルダ一覧へ。見ていたフォルダまで開いて青枠で示す */
@@ -7844,26 +7866,129 @@ async function p3FillKids(node, r, root, path, col) {
   if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 0);
 }
 /* フォルダや画像を右側へドラッグ＆ドロップ（パソコン） */
-function p3WireDrop(el) {
-  el.addEventListener('dragover', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); el.classList.add('over'); });
-  el.addEventListener('dragleave', e => { if (!e.relatedTarget || !el.contains(e.relatedTarget)) el.classList.remove('over'); });
-  el.addEventListener('drop', async e => {
-    if (![...e.dataTransfer.types].includes('Files')) return;
-    e.preventDefault(); el.classList.remove('over');
-    const hps = [], files = [];
-    for (const it of [...e.dataTransfer.items]) {
-      if (it.kind !== 'file') continue;
-      if (it.getAsFileSystemHandle) { try { hps.push(it.getAsFileSystemHandle()); } catch (er) { } }
-      const f = it.getAsFile(); if (f) files.push(f);
-    }
-    const hs = (await Promise.allSettled(hps)).filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
-    const dirs = hs.filter(h => h.kind === 'directory');
-    if (dirs.length === 1) { await p3OpenFolder(dirs[0]); return; }
-    const imgs = files.filter(f => f.size > 0 && p3Ext().test(f.name));
-    if (imgs.length) p360Take && p360Take(imgs);
-    else toast(sToast, dirs.length ? 'フォルダは1つずつドロップしてください' : p3Word() + 'が見つかりませんでした');
+/* ドロップしたフォルダ（FileSystemEntry）から画像を集める。中のフォルダも3段まで見る */
+async function p3ReadEntries(roots, prog) {
+  const out = [];
+  const readAll = dir => new Promise(res => {
+    const r = dir.createReader(), all = [];
+    const step = () => r.readEntries(b => { if (!b.length) return res(all); all.push(...b); step(); }, () => res(all));
+    step();
   });
+  const walk = async (en, depth) => {
+    if (en.isFile) {
+      if (!p3Ext().test(en.name)) return;
+      try {
+        const r = await p3Race(new Promise((ok, ng) => en.file(ok, ng)), 15000);   /* クラウドだけにあるファイルは取り寄せに時間がかかる */
+        const f = r.v; if (f && f.size > 0) { out.push({ f, p: en.fullPath }); prog && prog(out.length); }
+      } catch (e) { }
+    } else if (en.isDirectory && depth < 3) {
+      for (const c of await readAll(en)) await walk(c, depth + 1);
+    }
+  };
+  for (const r of roots) await walk(r, 0);
+  out.sort((a, b) => a.p.localeCompare(b.p, 'ja', { numeric: true }));
+  return out.map(o => o.f);
 }
+/* v205：ドロップの受け取り。右の「配置」画面が開いていれば、画面のどこに落としても受け取る。
+   うまくいかなかったときは、理由を出す */
+const isFileDrag = e => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
+const p3PaneOn = () => { const p = document.getElementById('p360Pane'); return !!(p && p.classList.contains('on')); };
+/* v209：決まった時間で待つのをやめる（フォルダの確認が返ってこないパソコンがあるため） */
+const p3Race = (pr, ms) => Promise.race([Promise.resolve(pr).then(v => ({ v }), e => ({ e })), new Promise(r => setTimeout(() => r({ t: 1 }), ms))]);
+async function p3HandleDrop(e) {
+  const el = document.getElementById('p360Pane'); if (el) el.classList.remove('over');
+  const hps = [], files = [], ents = [];
+  const items = [...((e.dataTransfer && e.dataTransfer.items) || [])];
+  for (const it of items) {
+    if (it.kind !== 'file') continue;
+    if (it.getAsFileSystemHandle) { try { hps.push(it.getAsFileSystemHandle()); } catch (er) { } }
+    try { const en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en) ents.push(en); } catch (er) { }   /* 予備の読み方（ドロップ中に取る必要あり） */
+    try { const f = it.getAsFile(); if (f) files.push(f); } catch (er) { }
+  }
+  if (!items.length && e.dataTransfer && e.dataTransfer.files) files.push(...e.dataTransfer.files);
+  busy(true, '受け取ったフォルダを確認しています…');                 /* v209：受け取ったことがすぐ分かるように */
+  const notes = [];
+  try {
+    /* 1) 今までの方法（Chrome・Edge）。3秒で返ってこなければ、次の方法へ */
+    let hs = [], herr = null;
+    if (hps.length) {
+      const r = await p3Race(Promise.allSettled(hps), 3000);
+      if (r.t) notes.push('方法1が応答なし');
+      else { hs = r.v.filter(x => x.status === 'fulfilled' && x.value).map(x => x.value); herr = r.v.find(x => x.status === 'rejected'); if (herr) notes.push('方法1：' + ((herr.reason && herr.reason.name) || '失敗')); }
+    }
+    const dirs = hs.filter(h => h.kind === 'directory');
+    if (dirs.length === 1) {
+      const r = await p3Race(p3ListLevel(dirs[0]), 5000);
+      const lv = r.v || null;
+      if (r.t) notes.push('フォルダの中身の確認が応答なし'); else if (r.e) notes.push('中身の確認：' + (r.e.name || '失敗'));
+      if (lv) {
+        busy(false);
+        if (lv.n) { await p3Soft(p3Remember(dirs[0], lv.n, lv.subs.length)); await p3OpenPhotos(dirs[0], [], dirs[0]); return; }   /* 画像が直接入っていれば、中にフォルダがあってもそのまま開く */
+        await p3OpenFolder(dirs[0]);
+        if (lv.subs.length) toast(sToast, `「${dirs[0].name}」の中のフォルダから、${p3Word()}の入ったフォルダを選んでください`, 4000);
+        else toast(sToast, `「${dirs[0].name}」には${p3Word()}がありません`, 4000);
+        return;
+      }
+    }
+    /* 2) 予備の方法：中の画像を直接読む */
+    const dEnts = ents.filter(en => en.isDirectory);
+    if (dEnts.length) {
+      busy(true, 'フォルダを読み込んでいます…');
+      const r = await p3Race(p3ReadEntries(dEnts, (k, n) => { $('#bootMsg').textContent = `フォルダを読み込んでいます… ${k}${n ? ' / ' + n : ''}枚`; }), 60000);
+      busy(false);
+      const got = r.v || [];
+      if (got.length) { p360Take && p360Take(got); if (notes.length) console.warn('drop:', notes.join(' / ')); return; }
+      if (r.t) notes.push('方法2が応答なし'); else if (r.e) notes.push('方法2：' + (r.e.name || '失敗'));
+      toast(sToast, `「${dEnts[0].name}」から${p3Word()}を読み込めませんでした` + (notes.length ? '（' + notes.join('・') + '）' : '（画像が見つかりません）'), 6000);
+      return;
+    }
+    busy(false);
+    const imgs = files.filter(f => f.size > 0 && p3Ext().test(f.name));
+    if (imgs.length) { p360Take && p360Take(imgs); return; }
+    if (dirs.length > 1) { toast(sToast, 'フォルダは1つずつドロップしてください', 4000); return; }
+    toast(sToast, p3Word() + 'を読み込めませんでした（受け取ったもの：' + items.length + '件 ' + files.map(f => f.name).slice(0, 2).join('、') + (notes.length ? '・' + notes.join('・') : '') + '）', 6000);
+  } catch (er) {
+    busy(false);
+    console.warn(er);
+    toast(sToast, '読み込めませんでした（' + (er.name || '') + ' ' + (er.message || er) + '）', 6000);
+  }
+}
+function p3WireDrop(el) { /* 受け取りは下の document 側でまとめて行う（v206） */ }
+/* v206：右の「配置」画面が開いている間は、画面のどこにドラッグしても受け取る。
+   ドラッグの中身の種類は問わない（パソコンによっては「ファイル」と名乗らないことがあるため）。ドラッグ中は目印を出す */
+let p3DragT = 0;
+const p3DragShow = on => { const p = document.getElementById('p360Pane'); if (p) p.classList.toggle('dragon', on); };
+/* v207：アプリの画面にファイルやフォルダを落としても、ブラウザが勝手に開かないようにする（アプリの画面が消えてしまうため）。
+   ・右の「配置」画面が開いていれば、そこで読み込む
+   ・図面を開いていて「配置」画面が閉じていれば、自動で「写真を追加」の画面を開いて読み込む
+   ・ホームでPDFを落としたら、図面として読み込む */
+const p3CanTake = () => p3PaneOn() || (!!proj && sheetOn());
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault();
+  try { e.dataTransfer.dropEffect = (p3CanTake() || $('#home').classList.contains('on')) ? 'copy' : 'none'; } catch (er) { }
+  if (!p3PaneOn()) return;
+  p3DragShow(true);
+  clearTimeout(p3DragT); p3DragT = setTimeout(() => p3DragShow(false), 400);       /* 画面の外へ出たら消す */
+}, true));
+document.addEventListener('drop', e => {
+  e.preventDefault(); e.stopPropagation();
+  clearTimeout(p3DragT); p3DragShow(false);
+  const dt = e.dataTransfer;
+  const n = dt ? ((dt.items && dt.items.length) || (dt.files && dt.files.length) || 0) : 0;
+  if (!n) { const m = '受け取れませんでした（種類：' + (dt ? [...(dt.types || [])].join(', ') || 'なし' : 'なし') + '）'; if (sheetOn()) toast(sToast, m); else toast2(m); return; }
+  if (p3PaneOn()) { p3HandleDrop(e); return; }
+  if (proj && sheetOn()) {
+    const fs = [...(dt.files || [])];
+    if (fs.length && fs.every(f => /\.pdf$/i.test(f.name))) { toast(sToast, 'PDFは、ホームの「PDFを読み込む」から開いてください'); return; }
+    open360Pane('photo');                                              /* 写真を追加の画面を開いてから読み込む */
+    p3HandleDrop(e);
+    return;
+  }
+  /* ホーム：PDFなら図面として読み込む */
+  const pdf = [...(dt.files || [])].find(f => /\.pdf$/i.test(f.name));
+  if (pdf) { importPdfFile(pdf).then(p => { if (p) openInTab(p.id); }).catch(err => alert('PDFを開けませんでした\n' + err.message)); return; }
+  toast2('写真は、図面を開いてから落としてください');
+}, true);
 function p360Key(f) { return f.name + '|' + f.size + '|' + f.lastModified; }
 function p360Draw() {
   const wbox = document.getElementById('p360Wait');
