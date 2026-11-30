@@ -876,7 +876,7 @@ body.sv #pendView.on{display:flex}
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：209（2026/11/27）</div>
+      <div class="sub" id="verMsg">アプリの版：210（2026/11/30）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -7596,7 +7596,7 @@ function p360Pane() {
   p360Take = take;
   el.querySelector('#p360Dir').onchange = e => { take(e.target.files); e.target.value = ''; };
   el.querySelector('#p360Pick').onchange = e => { take(e.target.files); e.target.value = ''; };
-  el.querySelector('#p360Close').onclick = () => close360Pane();
+  el.querySelector('#p360Close').onclick = () => { close360Pane(); p3ResetList(); };   /* v210：［閉じる］で開いていたフォルダも閉じる（次は最初の画面から） */
   el.querySelector('#p3HomeBtn').onclick = () => p3GoHome(true);
   el.querySelector('#p3Open').onclick = p3PickFolder;
   el.querySelectorAll('.p3kseg button').forEach(b => b.onclick = () => p3SetKind(b.dataset.k));
@@ -8306,6 +8306,13 @@ function open360Pane(kind) {
   p3KindUi();
   p360Draw();
   if (p360Files.length) p3Show('grid'); else p3GoHome(false);
+}
+/* v210：開いていたフォルダの写真一覧を片づける。次に開くと最初の画面（写真／360°の選択とフォルダを開く）になる */
+function p3ResetList() {
+  p3PvClose(true);
+  p360Files = []; p3CurInfo = null; p3Sel.clear(); p3Anchor = -1;
+  try { p360Thumbs.forEach(u => URL.revokeObjectURL(u)); p360Thumbs.clear(); } catch (e) { }
+  const g = document.getElementById('p360Grid'); if (g) g.innerHTML = '';
 }
 function close360Pane(keepSplit) {
   const el = document.getElementById('p360Pane');
