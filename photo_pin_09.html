@@ -882,7 +882,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：212（2026/12/03）</div>
+      <div class="sub" id="verMsg">アプリの版：214（2026/12/03）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -2175,6 +2175,33 @@ function parseCsv(text) {
   return rows;
 }
 const csvCell = v => /[",\r\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+/* v214：iPadのメモリ対策
+   ・zipを最後に作るとき、少しずつ作って細かく区切ったBlobにする（大きなかたまりを一度にメモリに持たない）
+   ・フォルダのエクスポートでは、図面ごとのzipを作ってから写し直すのをやめ、最初から最終のzipへ直接入れる（写真を二重に持たない） */
+function zipToBlob(zip, label) {
+  return new Promise((res, rej) => {
+    const parts = []; let buf = [], size = 0, last = -1;
+    const flush = () => { if (buf.length) { parts.push(new Blob(buf)); buf = []; size = 0; } };
+    let st;
+    try { st = zip.generateInternalStream({ type: 'uint8array', compression: 'STORE', streamFiles: true }); }
+    catch (e) { rej(e); return; }
+    st.on('data', (chunk, meta) => {
+      buf.push(chunk); size += chunk.length;
+      if (size > 8 * 1048576) flush();
+      const p = Math.floor(meta.percent || 0);
+      if (label && p !== last && p % 5 === 0) { last = p; busy(true, `${label} ${p}%`); }
+    }).on('error', e => rej(e)).on('end', () => { flush(); res(new Blob(parts, { type: 'application/zip' })); }).resume();
+  });
+}
+/* JSZip の folder()/file() と同じ使い方で、書き込み先を差し替える入れ物 */
+function zipSink(write, prefix) {
+  prefix = prefix || '';
+  const me = {
+    folder(n) { return zipSink(write, prefix + String(n).replace(/\/+$/, '') + '/'); },
+    file(n, data, opt) { if (data !== undefined) write(prefix + n, data, opt); return me; }
+  };
+  return me;
+}
 function folderExportDialog(fd) {
   dialog(`<h3>フォルダをエクスポート</h3>
     <p class="fexp-nm"></p>
@@ -2225,23 +2252,26 @@ async function exportFolder(fid, mode) {
     for (let n = 0; n < items.length; n++) {
       const it = items[n];
       busy(true, `エクスポートしています… ${n + 1} / ${items.length}　${it.path.join(' › ')} › ${it.name}`);
-      const z = new JSZip();
-      const r = await withProject(it.id, () => exportAll(z));
-      if (r && (r.failed.length || r.missing.length || r.csFailed.length)) warn.push(it.name);
-      const files = [];
-      z.forEach((path, f) => { if (!f.dir) files.push([path, f]); });
       const d = dirOf.get(it);
+      const appDir = 'アプリ用データ一式/' + d;
+      const csvs = [];
+      const sink = zipSink((path, data, opt) => {
+        if (mode === 'sep') { top.file(d + path, data, opt); return; }
+        if (path.startsWith('アプリ用データ一式/')) { top.file(appDir + path.slice('アプリ用データ一式/'.length), data, opt); return; }
+        if (!path.includes('/')) { if (/\.csv$/i.test(path)) csvs.push([path, data]); return; }   /* はじめにお読みください.txt はまとめて1つ作る */
+        const k = path.lastIndexOf('/');
+        top.file(path.slice(0, k + 1) + it.prefix + '_' + path.slice(k + 1), data, opt);
+      });
+      const r = await withProject(it.id, () => exportAll(sink));
+      if (r && (r.failed.length || r.missing.length || r.csFailed.length)) warn.push(it.name);
       if (mode === 'sep') {
-        for (const [path, f] of files) top.file(d + path, await f.async('blob'));
         man.items.push({ dir: d + 'アプリ用データ一式/', folders: it.path, name: it.name });
       } else {
-        const appDir = 'アプリ用データ一式/' + d;
         man.items.push({ dir: appDir, folders: it.path, name: it.name });
-        for (const [path, f] of files) {
-          if (path.startsWith('アプリ用データ一式/')) { top.file(appDir + path.slice('アプリ用データ一式/'.length), await f.async('blob')); continue; }
-          if (!path.includes('/')) {
-            if (/\.csv$/i.test(path)) {
-              const rows = parseCsv(await f.async('string'));
+        for (const [path, data] of csvs) {
+          {
+            {
+              const rows = parseCsv(typeof data === 'string' ? data : await new Blob([data]).text());
               if (!rows.length) continue;
               const m = merged[path] || (merged[path] = { head: ['アプリのフォルダ', '図面名'].concat(rows[0]), rows: [] });
               const fcol = it.path.join(' › ');
@@ -2251,10 +2281,7 @@ async function exportFolder(fid, mode) {
                 m.rows.push([fcol, it.name].concat(rw));
               });
             }
-            continue;                                  /* はじめにお読みください.txt はまとめて1つ作る */
           }
-          const k = path.lastIndexOf('/');
-          top.file(path.slice(0, k + 1) + it.prefix + '_' + path.slice(k + 1), await f.async('blob'));
         }
       }
     }
@@ -2275,7 +2302,7 @@ async function exportFolder(fid, mode) {
       '  genbanote_folders.json と「アプリ用データ一式」は消さないでください。'
     ].join('\r\n'));
     busy(true, 'zipにまとめています…');
-    const blob = await out.generateAsync({ type: 'blob', compression: 'STORE' });
+    const blob = await zipToBlob(out, 'zipにまとめています…');
     busy(false);
     dl(blob, fsafe(root.name) + (mode === 'sep' ? '_図面ごと' : '_まとめ') + '.zip');
     if (warn.length) alert('エクスポートは完了しましたが、書き込みを反映できなかった写真などがある図面があります。\n' + warn.join('、') + '\n\n図面を開いて「全部入り」でエクスポートすると、詳しい内容が表示されます。');
@@ -2412,10 +2439,7 @@ async function shotSave(blob, name, dir) {
     return 'dir';
   }
   const f = new File([blob], name, { type: blob.type });
-  if (IS_IOS && navigator.canShare && navigator.canShare({ files: [f] })) {        /* v212：共有画面はiPadだけ。パソコンは普通のダウンロード */
-    try { await navigator.share({ files: [f], title: name }); return 'share'; }
-    catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
-  }
+  if (IS_IOS) { iosSave(blob, name); return 'ios'; }                /* v213：iPadは「保存する」を押してから共有画面で */
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   return 'dl';
@@ -10182,7 +10206,35 @@ function allZoomItems(all) {
 /* =========================================================
    10. 書き出し / 読み込み（.zip）
    ========================================================= */
+/* v213：iPadで書き出したファイルを確実に保存する。
+   iPadのホーム画面アプリでは、作るのに時間がかかったファイルを、そのままダウンロードや共有に回すと
+   「操作されていない」と見なされて何も起きないことがある。そこで「保存する」ボタンを押してもらい、その場で共有画面を開く */
+function iosSave(blob, name) {
+  const mb = blob.size / 1048576;
+  const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  const fin = () => { if (/\.zip$/i.test(name)) { try { localStorage.setItem('pp_lastExport', String(Date.now())); } catch (e) { } } };
+  const anchor = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    fin();
+  };
+  dialog(`<h3>保存の準備ができました</h3><p class="ios-nm" style="word-break:break-all"></p>
+    <p style="font-size:13px;color:var(--text-dim)">「保存する」を押すと共有画面が出ます。<b>「"ファイル"に保存」</b>を選んで、保存先を決めてください。</p>
+    <div class="row"><button data-x>やめる</button><button class="pri" data-go>保存する</button></div>`, (c, close) => {
+    c.querySelector('.ios-nm').textContent = name + `（${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + 'KB' : mb.toFixed(1) + 'MB'}）`;
+    c.querySelector('[data-x]').onclick = close;
+    c.querySelector('[data-go]').onclick = async () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: name }); fin(); close(); toast2('保存しました'); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }          /* やめた → この画面のまま（もう一度押せる） */
+      }
+      anchor(); close();
+    };
+  });
+}
 function dl(blob, name) {
+  if (IS_IOS) { iosSave(blob, name); return; }                   /* v213：iPadは「保存する」を押してから共有画面で保存 */
   if (/\.zip$/i.test(name)) { try { localStorage.setItem('pp_lastExport', String(Date.now())); } catch (e) { } }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -10585,7 +10637,8 @@ async function exportAll(into) {
       ].join('\r\n'));
     if (into) return { failed, reduced, missing, csFailed: csOut.photoFailed };     /* フォルダ単位のエクスポートから呼ばれたとき */
     /* 写真・録音・PDFはすでに圧縮済みなので、そのまま詰める（速い） */
-    const out = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    const out = await zipToBlob(zip, 'zipにまとめています…');
+    busy(false);
     dl(out, proj.name + '_全部入り.zip');
     if (failed.length || reduced.length || missing.length || csOut.photoFailed.length) {
       let msg = 'エクスポートは完了しましたが、確認が必要な写真があります。\n';
