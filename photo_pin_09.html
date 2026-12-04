@@ -391,8 +391,8 @@ body.simple #sheet .bar.bottom .lyrgrp, body.simple #mRect, body.simple #mCircle
 #fCrumb{font-size:13px}
 #fCrumb a{color:var(--text-dim);cursor:pointer;text-decoration:underline;padding:4px 6px;border-radius:7px;border:1px solid transparent}
 #fCrumb b{color:var(--text);font-size:15px;margin-left:4px}
-#btnFolder,#btnFolderExp,#btnTrash{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:var(--chrome);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600}
-#btnFolder svg,#btnFolderExp svg,#btnTrash svg,.fold svg.fi,.fback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#btnFolder,#btnFolderExp,#btnTrash,#btnSelOpen,#btnSelExp,#btnSelClr,#btnSelDel{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:var(--chrome);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600}
+#btnFolder svg,#btnFolderExp svg,#btnTrash svg,#btnSelOpen svg,#btnSelExp svg,#btnSelClr svg,#btnSelDel svg,.fold svg.fi,.fback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fold{touch-action:pan-y;display:flex;align-items:center;gap:12px;background:#22303f;border:1px solid #33475c;border-radius:12px;padding:12px 14px;margin-bottom:9px;cursor:pointer;user-select:none;-webkit-user-select:none}
 .fold svg.fi{width:30px;height:30px;color:#f5b84a;flex:none}
 .fold .nm{flex:1;min-width:0}
@@ -843,6 +843,16 @@ body.shotting #splitRow button,body.shotting #splitRow label.p3btn,body.shotting
 body.shotting #splitRow .qabody button,body.shotting #splitRow .cspaper button{visibility:visible !important}
 body.shotting #rail,body.shotting #thumbGrip,body.shotting #hBar,body.shotting #splitBar,body.shotting #sToast,body.shotting #sBanner,
 body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shotting .splithint,body.shotting #thumbs{visibility:hidden !important}
+
+/* v215：図面の選択 */
+#btnSelOpen:disabled,#btnSelExp:disabled,#btnSelClr:disabled,#btnSelDel:disabled{opacity:.4}
+#btnSelDel:not(:disabled){color:#ff6b6b;border-color:#5a2a2a}
+#btnSelOpen:not(:disabled),#btnSelExp:not(:disabled){background:#1f6fd1;border-color:#1f6fd1;color:#fff}
+.proj .pck{flex:none;width:30px;height:30px;border-radius:8px;border:2px solid var(--line);background:transparent;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.proj .pck svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:3;opacity:0}
+.proj.picked{border-color:#1f6fd1;background:#16263a}
+.proj.picked .pck{background:#1f6fd1;border-color:#1f6fd1}.proj.picked .pck svg{opacity:1}
+#home.dropon #projList{outline:3px dashed #ffb020;outline-offset:4px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -882,7 +892,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：214（2026/12/03）</div>
+      <div class="sub" id="verMsg">アプリの版：217（2026/12/04）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -900,7 +910,11 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
     <div class="sechead fhead"><span id="fCrumb">保存済みの図面</span><span class="sp"></span>
       <button id="btnFolderExp"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 9l5-5 5 5M12 4v12"/></svg>このフォルダをエクスポート</button>
       <button id="btnTrash" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg><span>ゴミ箱</span></button>
-      <button id="btnFolder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>フォルダを作成</button></div>
+      <button id="btnFolder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>フォルダを作成</button>
+      <button id="btnSelOpen" disabled><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>開く</span></button>
+      <button id="btnSelClr" disabled><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>解除</span></button>
+      <button id="btnSelDel" disabled><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg><span>削除</span></button>
+      <button id="btnSelExp" disabled><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 9l5-5 5 5M12 4v12"/></svg><span>エクスポート</span></button></div>
     <div id="projList"></div>
     <div class="fhint" id="fHint"></div>
   </div>
@@ -2202,7 +2216,7 @@ function zipSink(write, prefix) {
   };
   return me;
 }
-function folderExportDialog(fd) {
+function folderExportDialog(fd, go) {
   dialog(`<h3>フォルダをエクスポート</h3>
     <p class="fexp-nm"></p>
     <div class="fexp-note">カメラピン・写真の番号・チェックシート・質問事項は、どちらを選んでも<b>図面（PDF）ごとに分かれたまま</b>です。<br>
@@ -2215,7 +2229,7 @@ function folderExportDialog(fd) {
     <div class="row"><button data-x>やめる</button></div>`, (c, close) => {
     c.querySelector('.fexp-nm').textContent = '📁 ' + fd.name;
     c.querySelector('[data-x]').onclick = close;
-    c.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { close(); exportFolder(fd.id, b.dataset.m); });
+    c.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { close(); if (go) go(b.dataset.m); else exportFolder(fd.id, b.dataset.m); });
   });
 }
 async function exportFolder(fid, mode) {
@@ -2233,6 +2247,10 @@ async function exportFolder(fid, mode) {
   };
   walk(fid, [root.name]);
   if (!items.length) { toast2('このフォルダには図面がありません'); return; }
+  return exportItems(root.name, items, fpaths, mode);
+}
+/* v215：図面の一覧（items）を1つのzipに書き出す。フォルダのエクスポートと「選んだ図面のエクスポート」で使う */
+async function exportItems(rootName, items, fpaths, mode) {
   if (proj) await save();
   /* 同じフォルダ内の同じ名前の図面は (2) を付けて区別。まとめるときは図面名が重なればフォルダ名も付ける */
   const dirOf = new Map(), seen = new Map(), nameCount = new Map();
@@ -2244,8 +2262,8 @@ async function exportFolder(fid, mode) {
     dirOf.set(it, d + '/');
     it.prefix = fsafe(nameCount.get(it.name) > 1 ? it.path.slice(1).concat(it.name).join('_') : it.name) + (k ? `(${k + 1})` : '');
   });
-  const out = new JSZip(), top = out.folder(fsafe(root.name));
-  const man = { format: 'photopin-folder/1', mode, root: root.name, exportedAt: new Date().toISOString(), folders: fpaths, items: [] };
+  const out = new JSZip(), top = out.folder(fsafe(rootName));
+  const man = { format: 'photopin-folder/1', mode, root: rootName, exportedAt: new Date().toISOString(), folders: fpaths, items: [] };
   const merged = {};          /* まとめるとき：CSVごとの { head, rows } */
   const warn = [];
   try {
@@ -2289,7 +2307,7 @@ async function exportFolder(fid, mode) {
       top.file(name, '﻿' + [m.head].concat(m.rows).map(r => r.map(csvCell).join(',')).join('\r\n'));
     top.file(FOLDER_MANIFEST, JSON.stringify(man, null, 1));
     top.file('はじめにお読みください.txt', '﻿' + [
-      root.name + '  SANEI_現場NOTE フォルダのエクスポート（' + (mode === 'sep' ? '図面ごとに分けて保存' : '1つにまとめて保存') + '）',
+      rootName + '  SANEI_現場NOTE フォルダのエクスポート（' + (mode === 'sep' ? '図面ごとに分けて保存' : '1つにまとめて保存') + '）',
       new Date().toLocaleString('ja-JP'), '',
       `図面 ${items.length}件`, ...items.map(it => '  ' + it.path.concat(it.name).join(' › ')), '',
       mode === 'sep'
@@ -2304,7 +2322,7 @@ async function exportFolder(fid, mode) {
     busy(true, 'zipにまとめています…');
     const blob = await zipToBlob(out, 'zipにまとめています…');
     busy(false);
-    dl(blob, fsafe(root.name) + (mode === 'sep' ? '_図面ごと' : '_まとめ') + '.zip');
+    dl(blob, fsafe(rootName) + (mode === 'sep' ? '_図面ごと' : '_まとめ') + '.zip');
     if (warn.length) alert('エクスポートは完了しましたが、書き込みを反映できなかった写真などがある図面があります。\n' + warn.join('、') + '\n\n図面を開いて「全部入り」でエクスポートすると、詳しい内容が表示されます。');
     else toast2('エクスポートしました');
   } catch (e) { busy(false); alert('エクスポートに失敗しました\n' + (e.message || e)); }
@@ -2491,6 +2509,7 @@ $('#btnShotSave').onclick = () => shotOpen();
 const TRASH_DAYS = 50, TRASH_SFX = '::__trash__';
 const CACHE_KEY = /::(low::|lowidx$|rt::|rtidx$)/;     /* 表示用の保存（作り直せる）は、ゴミ箱に入れるときに消す */
 async function trashProject(p) {
+  homeSel.delete(p.id);                                          /* v216：ゴミ箱に移した図面は選択から外す */
   const ti = tabs.findIndex(t => t.id === p.id);
   if (ti >= 0) await closeTab(ti, true);
   const all = await DB.all('projects');
@@ -2594,12 +2613,165 @@ async function openTrash() {
   });
 }
 $('#btnTrash').onclick = () => openTrash();
+/* =========================================================
+   v215：ホームで図面を選んで「開く」「エクスポート」
+   ・選んだ状態は、別のフォルダを見に行っても残る
+   ========================================================= */
+const homeSel = new Set();
+function selButtons() {
+  const n = homeSel.size;
+  $('#btnSelOpen').disabled = $('#btnSelExp').disabled = $('#btnSelClr').disabled = $('#btnSelDel').disabled = !n;
+  $('#btnSelDel').querySelector('span').textContent = n ? `削除（${n}）` : '削除';
+  $('#btnSelOpen').querySelector('span').textContent = n ? `開く（${n}）` : '開く';
+  $('#btnSelExp').querySelector('span').textContent = n ? `エクスポート（${n}）` : 'エクスポート';
+}
+async function selPicked() {
+  let ps = []; try { ps = (await DB.all('projects')).filter(p => !p.refOf); } catch (e) { }
+  const have = new Set(ps.map(p => p.id));
+  [...homeSel].forEach(id => { if (!have.has(id)) homeSel.delete(id); });
+  return ps.filter(p => homeSel.has(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ja'));
+}
+/* v216：選んだ☑をすべて外す */
+$('#btnSelClr').onclick = () => {
+  homeSel.clear(); selButtons();
+  document.querySelectorAll('#projList .proj.picked').forEach(el => el.classList.remove('picked'));
+};
+/* v216：選んだ図面をまとめてゴミ箱へ */
+$('#btnSelDel').onclick = async () => {
+  const ps = await selPicked(); if (!ps.length) return selButtons();
+  const names = ps.slice(0, 5).map(p => '・' + p.name).join('<br>') + (ps.length > 5 ? `<br>ほか${ps.length - 5}件` : '');
+  dialog(`<h3>選んだ図面 ${ps.length}件をゴミ箱に移しますか</h3><p style="font-size:13px">${names}</p>
+    <p>${TRASH_DAYS}日間は、ホームの「ゴミ箱」から元に戻せます（ピン・写真・書き込みもそのまま）。</p>
+    <div class="row"><button data-x>やめる</button><button class="dng" data-go>ゴミ箱に移す</button></div>`, (c, close) => {
+    c.querySelector('[data-x]').onclick = close;
+    c.querySelector('[data-go]').onclick = async () => {
+      c.querySelector('[data-go]').disabled = true;
+      let n = 0;
+      busy(true, 'ゴミ箱に移しています…');
+      for (const p of ps) { try { await trashProject(p); n++; } catch (e) { console.warn(e); } }
+      busy(false);
+      close(); drawHome(); toast2(`${n}件をゴミ箱に移しました（${TRASH_DAYS}日間は元に戻せます）`);
+    };
+  });
+};
+$('#btnSelOpen').onclick = async () => {
+  const ps = await selPicked(); if (!ps.length) return selButtons();
+  const want = ps.filter(p => !tabs.some(t => t.id === p.id));
+  const room = MAX_TABS - tabs.length;
+  if (want.length > room) {
+    alert(`同時に開ける図面は ${MAX_TABS} 枚までです。\nいま ${tabs.length} 枚開いているので、あと ${Math.max(0, room)} 枚までです。\n選ぶ数を減らすか、使わないタブを閉じてください。`);
+    return;
+  }
+  want.slice(0, -1).forEach(p => tabs.push({ id: p.id, name: p.name, proj: null, st: null }));   /* 先にタブだけ並べ、最初の1枚を表示 */
+  homeSel.clear(); selButtons();
+  const first = ps[0];
+  if (want.length) {
+    const last = want[want.length - 1];
+    await openInTab(last.id);
+    const i = tabs.findIndex(t => t.id === first.id);
+    if (i >= 0 && tabs[curTab] && tabs[curTab].id !== first.id) await switchTab(i);
+  } else await openInTab(first.id);
+};
+$('#btnSelExp').onclick = async () => {
+  const ps = await selPicked(); if (!ps.length) return selButtons();
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const rootName = `選んだ図面_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`;
+  folderExportDialog({ name: `選んだ図面 ${ps.length}件` }, mode => {
+    const items = ps.map(p => ({ id: p.id, name: p.name || '図面', path: [rootName] }));
+    exportItems(rootName, items, [[rootName]], mode);
+  });
+};
+
+/* =========================================================
+   v215：ホームにPDFやフォルダをドラッグ＆ドロップして取り込む（開かない）
+   ・PDFは今見ているフォルダに入る
+   ・フォルダは、同じ名前のフォルダをアプリに作り、中のPDFを入れる（中のフォルダも5段まで）
+   ・取り込みのzip（エクスポートしたもの）を落としたときは、インポートと同じ
+   ========================================================= */
+function readDirAll(dir) {
+  return new Promise(res => {
+    const r = dir.createReader(), all = [];
+    const step = () => r.readEntries(b => { if (!b.length) return res(all); all.push(...b); step(); }, () => res(all));
+    step();
+  });
+}
+const entFile = en => new Promise((ok, ng) => en.file(ok, ng));
+async function homeDropImport(dt) {
+  const ents = [], files = [];
+  for (const it of [...(dt.items || [])]) {
+    if (it.kind !== 'file') continue;
+    let en = null; try { en = it.webkitGetAsEntry && it.webkitGetAsEntry(); } catch (e) { }
+    if (en && en.isDirectory) { ents.push(en); continue; }
+    /* v217：ファイルはその場で受け取る（後から読む方法だと、OneDriveなどのファイルで失敗することがある） */
+    let f = null; try { f = it.getAsFile(); } catch (e) { }
+    if (f) files.push(f); else if (en) ents.push(en);
+  }
+  if (!ents.length && !files.length && dt.files) files.push(...dt.files);
+  const base = homeFolder || null;
+  const folders = await getFolders();
+  let nPdf = 0, nFold = 0; const fails = [], zips = [];
+  const why = e => {                                                  /* v217：読めなかった理由を短く */
+    const n = (e && (e.name || '')) + ' ' + (e && (e.message || '') || '');
+    if (/Password/i.test(n)) return 'パスワード付き';
+    if (/NotReadable|NotFound|Security|応答/i.test(n)) return 'ファイルを読めない（OneDriveなどで端末に無い可能性）';
+    if (/Invalid|PDF/i.test(n)) return 'PDFとして読めない';
+    return (e && (e.message || e.name)) || '不明';
+  };
+  const one = async (f, folderId) => {
+    busy(true, `取り込んでいます… ${nPdf + 1}件目　${f.name}`);
+    try {
+      const p = await importPdfFile(f, null, folderId);
+      if (p) nPdf++;
+    } catch (e) { console.warn(e); fails.push(f.name + '（' + why(e) + '）'); }
+  };
+  const walk = async (en, parent, depth) => {
+    if (en.isFile) {
+      if (/\.pdf$/i.test(en.name)) {
+        let f = null, err = null;
+        try { const r = await p3Race(entFile(en), 20000); f = r.v; err = r.e || (r.t ? new Error('応答なし') : null); } catch (e) { err = e; }
+        if (f) await one(f, parent); else fails.push(en.name + '（' + why(err) + '）');
+      }
+      else if (/\.zip$/i.test(en.name) && depth === 0) { try { zips.push(await entFile(en)); } catch (e) { } }
+      return;
+    }
+    if (!en.isDirectory || depth > 5) return;
+    const fd = { id: 'f' + uid(), name: en.name, at: Date.now() };
+    if (parent) fd.parent = parent;
+    folders.push(fd); nFold++;
+    await putFolders(folders);
+    const kids = (await readDirAll(en)).sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }));
+    for (const k of kids) await walk(k, fd.id, depth + 1);
+  };
+  try {
+    for (const en of ents) await walk(en, base, 0);
+    for (const f of files) {
+      if (/\.pdf$/i.test(f.name)) await one(f, base);
+      else if (/\.zip$/i.test(f.name)) zips.push(f);
+    }
+  } finally { busy(false); }
+  drawHome();
+  if (zips.length && !nPdf && !nFold) {                               /* エクスポートしたzipなら取り込む */
+    const dtz = new DataTransfer(); dtz.items.add(zips[0]);
+    const inp = $('#fileZip'); inp.files = dtz.files; inp.onchange({ target: inp });
+    return;
+  }
+  if (fails.length) {
+    alert((nPdf || nFold ? `取り込みました：図面${nPdf}件` + (nFold ? `・フォルダ${nFold}個` : '') + '\n\n' : '')
+      + `取り込めなかったもの ${fails.length}件：\n` + fails.slice(0, 10).join('\n') + (fails.length > 10 ? `\nほか${fails.length - 10}件` : '')
+      + '\n\n「PDFを読み込む」ボタンから選ぶと読める場合があります。');
+    return;
+  }
+  if (!nPdf && !nFold) { toast2('PDFが見つかりませんでした'); return; }
+  toast2(`取り込みました：図面${nPdf}件` + (nFold ? `・フォルダ${nFold}個` : ''));
+}
+
 async function drawHome() {
-  trashButton();
+  trashButton(); selButtons();
   const list = $('#projList');
   let ps = [];
   try { ps = await DB.all('projects'); } catch (e) { }
   ps = ps.filter(p => !p.refOf);
+  { const have = new Set(ps.map(p => p.id)); [...homeSel].forEach(id => { if (!have.has(id)) homeSel.delete(id); }); selButtons(); }   /* v216：なくなった図面は選択から外す */
   safetyInfo(ps).catch(() => { });
   ps.sort((a, b) => b.updatedAt - a.updatedAt);
   const folders = await getFolders();
@@ -2676,13 +2848,19 @@ async function drawHome() {
     el.className = 'proj';
     const n = p.markers.reduce((a, m) => a + (Array.isArray(m.photos) ? m.photos.length : (m.photo ? 1 : 0)), 0);
     const d = new Date(p.updatedAt);
-    el.innerHTML = `<div class="nm"><b></b><span>${p.pages.length}ページ ・ 写真${n}枚 ・ ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}</span></div>
+    el.innerHTML = `<button class="pck" title="選ぶ"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><div class="nm"><b></b><span>${p.pages.length}ページ ・ 写真${n}枚 ・ ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}</span></div>
       <button class="repl" title="データの引っ越し（新しい版の図面へ）"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg><small>データの引っ越し</small></button>
       <button class="kill"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button>`;
     el.querySelector('b').textContent = p.name;
     el.querySelector('.nm').onclick = () => { if (el._noClick) return; openInTab(p.id); };
     if (tabs.some(t => t.id === p.id)) el.classList.add('open');
     el.querySelector('.kill').onclick = () => confirmDelete(p);
+    if (homeSel.has(p.id)) el.classList.add('picked');
+    el.querySelector('.pck').onclick = e => {                          /* v215：選ぶ／外す */
+      e.stopPropagation();
+      if (homeSel.has(p.id)) homeSel.delete(p.id); else homeSel.add(p.id);
+      el.classList.toggle('picked', homeSel.has(p.id)); selButtons();
+    };
     el.querySelector('.repl').onclick = () => startReplace(p);
     if (folders.length) wireDrag(el, { kind: 'proj', id: p.id, name: p.name, parent: p.folder || null });
     list.appendChild(el);
@@ -2972,7 +3150,7 @@ $('#btnShrink').onclick = () => {
 };
 
 /* PDFを読み込んで保存する（refOf を渡すと「資料」として親の図面に紐づく） */
-async function importPdfFile(f, refOf) {
+async function importPdfFile(f, refOf, folderId) {
   const buf = await f.arrayBuffer();
   const px = await maxImagePixels(buf.slice(0));
   if (px > HEAVY_PX) {
@@ -2995,6 +3173,7 @@ async function importPdfFile(f, refOf) {
     pages, markers: [], ink: {}, photos: {}, memos: {}, zooms: {}, blanks: {}, notes: [], recordings: []
   };
   if (refOf) p.refOf = refOf;
+  else if (folderId !== undefined) { if (folderId) p.folder = folderId; }   /* v215：取り込み先のフォルダを指定 */
   else if (homeFolder) p.folder = homeFolder;          /* フォルダを開いて読み込んだら、そのフォルダに入れる */
   await DB.put('files', new Blob([buf], { type: 'application/pdf' }), p.id + '::pdf');
   await DB.put('projects', p);
@@ -3135,7 +3314,7 @@ async function openProjectInner(id, st, cached) {
    ・開いている図面のデータはタブごとに手元に持つ
    ・PDFは表示中のタブの分だけ読み込む（iPadのメモリを節約）
    ========================================================= */
-const MAX_TABS = 6;
+const MAX_TABS = 10;
 const tabs = [];            /* { id, name, proj, st } */
 let curTab = -1, tabBusy = false;
 
@@ -8130,6 +8309,7 @@ const p3CanTake = () => p3PaneOn() || (!!proj && sheetOn());
 ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => {
   e.preventDefault();
   try { e.dataTransfer.dropEffect = (p3CanTake() || $('#home').classList.contains('on')) ? 'copy' : 'none'; } catch (er) { }
+  if ($('#home').classList.contains('on') && !sheetOn()) { $('#home').classList.add('dropon'); clearTimeout(p3DragT); p3DragT = setTimeout(() => $('#home').classList.remove('dropon'), 400); }
   if (!p3PaneOn()) return;
   p3DragShow(true);
   clearTimeout(p3DragT); p3DragT = setTimeout(() => p3DragShow(false), 400);       /* 画面の外へ出たら消す */
@@ -8148,10 +8328,9 @@ document.addEventListener('drop', e => {
     p3HandleDrop(e);
     return;
   }
-  /* ホーム：PDFなら図面として読み込む */
-  const pdf = [...(dt.files || [])].find(f => /\.pdf$/i.test(f.name));
-  if (pdf) { importPdfFile(pdf).then(p => { if (p) openInTab(p.id); }).catch(err => alert('PDFを開けませんでした\n' + err.message)); return; }
-  toast2('写真は、図面を開いてから落としてください');
+  /* ホーム：PDF・フォルダを取り込む（開かない） */
+  $('#home').classList.remove('dropon');
+  if ($('#home').classList.contains('on')) { homeDropImport(dt).catch(err => { busy(false); alert('取り込めませんでした\n' + (err.message || err)); }); return; }
 }, true);
 function p360Key(f) { return f.name + '|' + f.size + '|' + f.lastModified; }
 function p360Draw() {
