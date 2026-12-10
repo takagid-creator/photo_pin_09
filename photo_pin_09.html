@@ -348,9 +348,20 @@ body.hastabs .plist{top:calc(var(--tabh) + env(safe-area-inset-top))}
 .proj .nm{flex:1;min-width:0}
 /* ---- シンプルモード：よく使うボタンだけ ---- */
 body.simple #btnView, body.simple #sNote, body.simple #vMemo, body.simple #vQA, body.simple #mImg, body.simple #sImgAdd,
-body.simple #vThumb, body.simple #vFilt, body.simple #sFit, body.simple #railGap1,
+body.simple #vFilt, body.simple #sFit, body.simple #railGap1,
 body.simple #sRec, body.simple #sRecList,
 body.simple #sheet .bar.bottom .lyrgrp, body.simple #mRect, body.simple #mCircle, body.simple #sFillBtn{display:none!important}
+.proj .ren{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:42px;padding:0 8px;border-radius:9px;color:var(--text-dim);font-size:10px}
+.proj .ren svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pcalcb{position:absolute;right:12px;bottom:12px;z-index:7;width:54px;height:54px;border-radius:14px;border:0;background:rgba(0,0,0,.55);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;font-weight:700;padding:0;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+.pcalcb svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pcalcb.on{background:#1f8bff}
+#sPage{cursor:pointer;border-radius:7px}
+#sPage:hover{background:rgba(255,255,255,.08)}
+#sPage input{width:46px;height:26px;box-sizing:border-box;border-radius:6px;border:1.5px solid #5b9bff;background:#0f141a;color:#fff;font-size:15px;font-weight:700;text-align:center;padding:0 2px}
+.pin.mergeT .dot{box-shadow:0 0 0 4px #ff3b30,0 0 18px 6px rgba(255,59,48,.8);animation:mrgP .5s ease-in-out infinite alternate}
+@keyframes mrgP{from{transform:scale(1)}to{transform:scale(1.18)}}
+.th{-webkit-touch-callout:none}
 .proj .repl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:42px;padding:0 8px;border-radius:9px;color:var(--text-dim);font-size:10px}
 .proj .repl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .repl-list{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
@@ -386,13 +397,14 @@ body.simple #sheet .bar.bottom .lyrgrp, body.simple #mRect, body.simple #mCircle
 .big.col em{font-style:normal;font-size:11px;font-weight:600;color:var(--text-dim)}
 .big svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sechead{font-size:12.5px;color:var(--text-dim);margin:18px 4px 9px}
-.fhead{display:flex;align-items:center;gap:8px;min-height:34px}
+.fhead{display:flex;align-items:center;gap:8px;min-height:34px;flex-wrap:wrap;row-gap:6px}
+.fhead>button{white-space:nowrap;flex:none}
 .fhead .sp{flex:1}
 #fCrumb{font-size:13px}
 #fCrumb a{color:var(--text-dim);cursor:pointer;text-decoration:underline;padding:4px 6px;border-radius:7px;border:1px solid transparent}
 #fCrumb b{color:var(--text);font-size:15px;margin-left:4px}
-#btnFolder,#btnFolderExp,#btnTrash,#btnSelOpen,#btnSelExp,#btnSelClr,#btnSelDel{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:var(--chrome);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600}
-#btnFolder svg,#btnFolderExp svg,#btnTrash svg,#btnSelOpen svg,#btnSelExp svg,#btnSelClr svg,#btnSelDel svg,.fold svg.fi,.fback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#btnFolder,#btnFolderExp,#btnTrash,#btnSelUp,#btnSelOpen,#btnSelExp,#btnSelClr,#btnSelDel{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:var(--chrome);border:1px solid var(--line);color:var(--text);font-size:13px;font-weight:600}
+#btnFolder svg,#btnFolderExp svg,#btnTrash svg,#btnSelUp svg,#btnSelOpen svg,#btnSelExp svg,#btnSelClr svg,#btnSelDel svg,.fold svg.fi,.fback svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fold{touch-action:pan-y;display:flex;align-items:center;gap:12px;background:#22303f;border:1px solid #33475c;border-radius:12px;padding:12px 14px;margin-bottom:9px;cursor:pointer;user-select:none;-webkit-user-select:none}
 .fold svg.fi{width:30px;height:30px;color:#f5b84a;flex:none}
 .fold .nm{flex:1;min-width:0}
@@ -892,7 +904,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：217（2026/12/04）</div>
+      <div class="sub" id="verMsg">アプリの版：218（2026/12/10）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -912,6 +924,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <button id="btnTrash" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg><span>ゴミ箱</span></button>
       <button id="btnFolder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg>フォルダを作成</button>
       <button id="btnSelOpen" disabled><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>開く</span></button>
+      <button id="btnSelUp" disabled title="☑した図面を、今入っているフォルダの1つ上へ移します"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/><path d="M4 21h16"/></svg><span>1つ上のフォルダへ移動</span></button>
       <button id="btnSelClr" disabled><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>解除</span></button>
       <button id="btnSelDel" disabled><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg><span>削除</span></button>
       <button id="btnSelExp" disabled><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 9l5-5 5 5M12 4v12"/></svg><span>エクスポート</span></button></div>
@@ -1083,6 +1096,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
     </div>
     <div class="toast" id="pToast"></div>
     <button class="pnav l" id="pNavL" aria-label="前の写真"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="pcalcb" id="pCalcBtn" title="電卓"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1M12 12h1M16 12h1M8 16h1M12 16h1M16 16h1"/></svg>電卓</button>
     <button class="pnav r" id="pNavR" aria-label="次の写真"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
   <div id="pStrip"></div>
@@ -2027,7 +2041,7 @@ async function moveToFolder(pid, fid) {
   if (proj && proj.id === pid) { if (fid) proj.folder = fid; else delete proj.folder; }
 }
 function folderNameDialog(title, init, done) {
-  dialog(`<div class="fdlg"><h3></h3><input type="text" maxlength="60"><div class="row"><button data-x>やめる</button><button class="pri" data-go>OK</button></div></div>`, (c, close) => {
+  dialog(`<div class="fdlg"><h3></h3><input type="text" maxlength="120"><div class="row"><button data-x>やめる</button><button class="pri" data-go>OK</button></div></div>`, (c, close) => {
     c.querySelector('h3').textContent = title;
     const inp = c.querySelector('input'); inp.value = init || '';
     setTimeout(() => { inp.focus(); inp.select(); }, 50);
@@ -2044,6 +2058,21 @@ $('#btnFolder').onclick = () => folderNameDialog('フォルダを作成', '', as
   f.push(fd);
   await putFolders(f); drawHome();
 });
+/* v218：図面（取り込んだPDF）の名前を変える。開いているタブの名前も変える */
+function renameProject(p0) {
+  folderNameDialog('図面の名前を変更', p0.name, async name => {
+    try {
+      const t = tabs.find(x => x.id === p0.id);
+      if (t) { t.name = name; if (t.proj) t.proj.name = name; }
+      if (proj && proj.id === p0.id) { proj.name = name; $('#sTitle').textContent = name; await save(); }
+      else {
+        const q = await DB.get('projects', p0.id); if (!q) return;
+        q.name = name; await DB.put('projects', q);
+      }
+      renderTabbar(); drawHome(); toast2('名前を変更しました');
+    } catch (e) { alert('名前を変更できませんでした\n' + (e.message || e)); }
+  });
+}
 function renameFolder(fd) {
   folderNameDialog('フォルダ名を変更', fd.name, async name => {
     const f = await getFolders(), x = f.find(q => q.id === fd.id); if (!x) return;
@@ -2620,7 +2649,8 @@ $('#btnTrash').onclick = () => openTrash();
 const homeSel = new Set();
 function selButtons() {
   const n = homeSel.size;
-  $('#btnSelOpen').disabled = $('#btnSelExp').disabled = $('#btnSelClr').disabled = $('#btnSelDel').disabled = !n;
+  $('#btnSelOpen').disabled = $('#btnSelExp').disabled = $('#btnSelClr').disabled = $('#btnSelDel').disabled = $('#btnSelUp').disabled = !n;
+  $('#btnSelUp').querySelector('span').textContent = n ? `1つ上のフォルダへ移動（${n}）` : '1つ上のフォルダへ移動';
   $('#btnSelDel').querySelector('span').textContent = n ? `削除（${n}）` : '削除';
   $('#btnSelOpen').querySelector('span').textContent = n ? `開く（${n}）` : '開く';
   $('#btnSelExp').querySelector('span').textContent = n ? `エクスポート（${n}）` : 'エクスポート';
@@ -2631,6 +2661,20 @@ async function selPicked() {
   [...homeSel].forEach(id => { if (!have.has(id)) homeSel.delete(id); });
   return ps.filter(p => homeSel.has(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ja'));
 }
+/* v218：選んだ図面を、それぞれ今のフォルダの1つ上へ移す */
+$('#btnSelUp').onclick = async () => {
+  const ps = await selPicked(); if (!ps.length) return selButtons();
+  const folders = await getFolders(), by = new Map(folders.map(f => [f.id, f]));
+  let n = 0, top = 0;
+  for (const p of ps) {
+    const f = p.folder && by.get(p.folder);
+    if (!f) { top++; continue; }
+    await moveToFolder(p.id, f.parent && by.has(f.parent) ? f.parent : null); n++;
+  }
+  drawHome();
+  if (n) toast2(`${n}件を1つ上のフォルダへ移動しました` + (top ? `（いちばん上にある${top}件はそのまま）` : ''));
+  else toast2('選んだ図面はいちばん上にあるので、これより上へは移動できません');
+};
 /* v216：選んだ☑をすべて外す */
 $('#btnSelClr').onclick = () => {
   homeSel.clear(); selButtons();
@@ -2849,6 +2893,7 @@ async function drawHome() {
     const n = p.markers.reduce((a, m) => a + (Array.isArray(m.photos) ? m.photos.length : (m.photo ? 1 : 0)), 0);
     const d = new Date(p.updatedAt);
     el.innerHTML = `<button class="pck" title="選ぶ"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><div class="nm"><b></b><span>${p.pages.length}ページ ・ 写真${n}枚 ・ ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}</span></div>
+      <button class="ren" title="図面の名前を変更"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><small>名前を変更</small></button>
       <button class="repl" title="データの引っ越し（新しい版の図面へ）"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg><small>データの引っ越し</small></button>
       <button class="kill"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button>`;
     el.querySelector('b').textContent = p.name;
@@ -2862,6 +2907,7 @@ async function drawHome() {
       el.classList.toggle('picked', homeSel.has(p.id)); selButtons();
     };
     el.querySelector('.repl').onclick = () => startReplace(p);
+    el.querySelector('.ren').onclick = e => { e.stopPropagation(); renameProject(p); };
     if (folders.length) wireDrag(el, { kind: 'proj', id: p.id, name: p.name, parent: p.folder || null });
     list.appendChild(el);
   });
@@ -4532,6 +4578,110 @@ function pageLabelBox(i) {
   fit();
   return t;
 }
+/* v218：ページ一覧のページを右クリック（iPadは長押し）→ メニュー */
+function wireThumbMenu(d, i) {
+  const menu = (x, y) => popMenu(x, y, [
+    { label: `${i + 1}ページを開く`, run: () => goPage(i) },
+    '-',
+    { label: 'この1枚を削除', danger: true, run: () => deletePageAsk(i) }
+  ]);
+  d.addEventListener('contextmenu', e => { if (e.target.closest('textarea')) return; e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY); });
+  let h = null, sx = 0, sy = 0;
+  d.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || e.target.closest('textarea')) return;
+    sx = e.clientX; sy = e.clientY; clearTimeout(h);
+    h = setTimeout(() => { h = null; d._held = true; menu(sx - 90, sy + 10); setTimeout(() => { d._held = false; }, 900); }, 650);
+  });
+  d.addEventListener('pointermove', e => { if (h && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(h); h = null; } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => d.addEventListener(ev, () => { clearTimeout(h); h = null; }));
+}
+const PROTECT_MSG = 'このPDFには作成元で保護（セキュリティ設定）がかかっているため、アプリではページを削除できません。\n作成元で保護を外したPDFを読み込み直すか、元のPDFからページを削除してください。';
+async function pdfProtected(blob) {
+  try {
+    const head = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
+    const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 65536)).arrayBuffer());
+    const has = a => { const t = new TextDecoder('latin1').decode(a); return t.includes('/Encrypt'); };
+    return has(head) || has(tail);
+  } catch (e) { return false; }
+}
+async function deletePageAsk(i) {
+  if (!proj || !proj.pages[i]) return;
+  const n = proj.pages.length;
+  if (n <= 1) { alert('1ページだけの図面は、ページを削除できません'); return; }
+  const pb = await DB.get('files', proj.id + '::pdf').catch(() => null);
+  if (pb && await pdfProtected(pb)) { alert(PROTECT_MSG); return; }
+  const pins = proj.markers.filter(m => m.page === i);
+  const nPh = pins.reduce((a, m) => a + (m.photos || []).length, 0);
+  const n360 = (proj.p360 || []).filter(v => v.page === i).length;
+  const other = [
+    (proj.ink[i] || []).length ? '手書き・塗り' : '',
+    (proj.memos[i] || []).length ? 'メモ' : '',
+    (proj.blanks[i] || []).length ? '白紙' : '',
+    (proj.zooms[i] || []).length ? '拡大コピー' : '',
+    (proj.notes || []).some(x => x.page === i) ? '付箋' : '',
+    (proj.imgs || []).some(x => x.page === i) ? '貼り付けた画像' : ''
+  ].filter(Boolean);
+  const lab = proj.pages[i].label ? `（${String(proj.pages[i].label).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])}）` : '';
+  dialog(`<h3>${i + 1}ページ${lab}を削除しますか</h3>
+    <ul class="repl-sum">
+      <li>図面（PDF）からこのページを取り除きます。後ろのページは1つずつ前に詰まります（${n}ページ → ${n - 1}ページ）</li>
+      ${pins.length ? `<li>このページのカメラピン ${pins.length}本は消えます。写真 ${nPh}枚は消さずに「配置なし写真」に移します</li>` : ''}
+      ${n360 ? `<li>このページの360°マーク ${n360}個は消えます</li>` : ''}
+      ${other.length ? `<li>このページの${other.join('・')}も消えます</li>` : ''}
+      <li class="repl-warn">ページの削除は「戻す」で元に戻せません</li>
+    </ul>
+    <div class="row"><button data-x>やめる</button><button class="dng" data-go>削除する</button></div>`, (c, close) => {
+    c.querySelector('[data-x]').onclick = close;
+    c.querySelector('[data-go]').onclick = () => { close(); deletePage(i); };
+  });
+}
+async function deletePage(i) {
+  if (!proj || !proj.pages[i]) return;
+  const P = proj, n = P.pages.length;
+  busy(true, 'ページを削除しています…');
+  try {
+    await save();
+    const blob = await DB.get('files', P.id + '::pdf');
+    const doc = await PDFLib.PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+    if (doc.isEncrypted) { busy(false); alert(PROTECT_MSG); return; }
+    if (doc.getPageCount() !== n) throw new Error(`ページ数が合いません（PDF ${doc.getPageCount()}／図面 ${n}）`);
+    doc.removePage(i);
+    const nb = new Blob([await doc.save()], { type: 'application/pdf' });
+    /* ページごとのデータを詰める */
+    const sh = k => (+k > i ? +k - 1 : +k);
+    for (const key of ['ink', 'memos', 'zooms', 'blanks']) {
+      const o = P[key] || {}, no = {};
+      for (const k in o) { if (+k === i) continue; no[sh(k)] = o[k]; }
+      P[key] = no;
+    }
+    const gone = P.markers.filter(m => m.page === i), keepPh = [];
+    gone.forEach(m => keepPh.push(...(m.photos || [])));
+    P.markers = P.markers.filter(m => m.page !== i);
+    P.markers.forEach(m => { if (m.page > i) m.page--; });
+    if (keepPh.length) P.loose = (P.loose || []).concat(keepPh);
+    for (const key of ['notes', 'imgs', 'p360']) {
+      if (!Array.isArray(P[key])) continue;
+      P[key] = P[key].filter(v => v.page !== i);
+      P[key].forEach(v => { if (v.page > i) v.page--; });
+    }
+    P.pages.splice(i, 1);
+    await DB.put('files', nb, P.id + '::pdf');
+    /* 表示用の保存（作り直せる）は消す */
+    try { for (const k of await DB.keys('files')) { const s2 = String(k); if (s2.startsWith(P.id + '::') && /::(low::|lowidx$|rt::|rtidx$)/.test(s2)) await DB.del('files', k).catch(() => { }); } } catch (e) { }
+    undoStack.length = 0; inkHistory.length = 0;
+    await save();
+    if (tabs[curTab] && tabs[curTab].id === P.id) { tabs[curTab].proj = P; tabs[curTab].st = null; }
+    await openProjectInner(P.id, null, P);
+    const to = Math.min(i, P.pages.length - 1);
+    requestAnimationFrame(() => requestAnimationFrame(() => goPage(to)));
+    if (thumbsOpen) buildThumbs();
+    busy(false);
+    toast(sToast, `${i + 1}ページを削除しました（全${P.pages.length}ページ）` + (keepPh.length ? `　写真${keepPh.length}枚は「配置なし写真」へ` : ''), 4000);
+  } catch (e) {
+    busy(false);
+    alert('ページを削除できませんでした\n' + (e.message || e));
+  }
+}
 async function buildThumbs() {
   thumbsEl.innerHTML = '';
   const cw = Math.max(78, thumbW - 24);
@@ -4550,7 +4700,8 @@ async function buildThumbs() {
     d.appendChild(c); d.appendChild(s);
     const lb = pageLabelBox(i);                                         /* v201/v203：ページの内容メモ */
     d.insertBefore(lb, s);                                            /* v202：メモを上、ページ番号を下に */
-    d.onclick = () => { goSlot(slot); markThumb(); };
+    d.onclick = () => { if (d._held) { d._held = false; return; } goSlot(slot); markThumb(); };
+    wireThumbMenu(d, i);                                                /* v218：右クリック／長押しで「この1枚を削除」 */
     thumbsEl.appendChild(d);
   }
   markThumb();
@@ -4631,6 +4782,7 @@ function clampSheet() {
 }
 function updatePageLabel() {
   if (!layout.length) return;
+  if ($('#sPage').querySelector('input')) { const r0 = wbox(); pageIdx = docToPage({ x: 0, y: (r0.height / 2 - sheetView.ty) / sheetView.scale }).i; return; }
   const r = wbox();
   const cy = (r.height / 2 - sheetView.ty) / sheetView.scale;
   pageIdx = docToPage({ x: 0, y: cy }).i;
@@ -6166,6 +6318,39 @@ function goSlot(slot) {
 function goPage(i) {
   if (slotOf[i] !== undefined) goSlot(slotOf[i]);
 }
+/* v218：ページ番号「42 / 44」を押すと、ページ数を打ち込んで飛べる */
+$('#sPage').addEventListener('click', () => {
+  const box = $('#sPage');
+  if (!proj || box.querySelector('input')) return;
+  const n = proj.pages.length;
+  box.textContent = '';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.inputMode = 'numeric'; inp.pattern = '[0-9]*'; inp.enterKeyHint = 'go';
+  inp.value = String(pageIdx + 1); inp.setAttribute('autocomplete', 'off');
+  box.appendChild(inp);
+  const tail = document.createElement('span'); tail.textContent = ' / ' + n; box.appendChild(tail);
+  let done = false;
+  const fin = go => {
+    if (done) return; done = true;
+    const v = parseInt(String(inp.value).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)), 10);
+    box.textContent = '';
+    if (go && v >= 1 && v <= n) {
+      const i = v - 1;
+      if (slotOf[i] === undefined && filterOn) $('#vFilt').click();      /* 「記入あり」で隠れているページなら全ページ表示に戻す */
+      goPage(i);
+    } else if (go && inp.value.trim()) toast(sToast, `1〜${n} の数字を入れてください`);
+    updatePageLabel();
+  };
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') { e.preventDefault(); fin(true); inp.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); fin(false); }
+  });
+  inp.addEventListener('blur', () => fin(true));
+  ['pointerdown', 'click'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
+  inp.focus(); inp.select();
+});
 
 const sSurf = attachSurface(sWrap, sStage, sheetView, {
   tool: sheetTool,
@@ -6793,6 +6978,28 @@ function wirePin(el, m) {
   const place = () => { const s = pinScreen(m); if (s) { el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; } };
 
   let drag = null, hold = null;
+  /* v218：動かしているピンを別のピンに3秒重ねると合体 */
+  let mg = null;
+  const mgStop = () => { if (mg) { clearTimeout(mg.t); clearInterval(mg.iv); const te = pinEls.get(mg.o.id); if (te) te.classList.remove('mergeT'); mg = null; } };
+  const mgCheck = () => {
+    const s = pinScreen(m); let hit = null, bd = 1e9;
+    if (s) proj.markers.forEach(o => {
+      if (o === m || o.page !== m.page) return;
+      const te = pinEls.get(o.id); if (!te || te.style.display === 'none') return;
+      const so = pinScreen(o); if (!so) return;
+      const dw = (te.querySelector('.dot') || te).getBoundingClientRect().width || 30;
+      const d = Math.hypot(so.x - s.x, so.y - s.y);
+      if (d < Math.max(14, dw * .6) && d < bd) { bd = d; hit = o; }
+    });
+    if (mg && mg.o === hit) return;
+    mgStop();
+    if (!hit) return;
+    const te = pinEls.get(hit.id); te.classList.add('mergeT');
+    const t0 = performance.now();
+    const tell = () => { const left = Math.max(0, Math.ceil((3000 - (performance.now() - t0)) / 1000)); toast(sToast, `このまま重ねていると ${proj.markers.indexOf(hit) + 1}番と合体します…${left}`, 1200); };
+    tell();
+    mg = { o: hit, iv: setInterval(tell, 500), t: setTimeout(() => { const o = mg && mg.o; mgStop(); if (o && drag) { drag = null; mergePins(m, o); } }, 3000) };
+  };
   dot.addEventListener('pointerdown', e => {
     e.stopPropagation();
     if (e.button !== 0) return;
@@ -6810,9 +7017,11 @@ function wirePin(el, m) {
     m.x = drag.mx + dx / sheetView.scale;
     m.y = drag.my + dy / sheetView.scale;
     place();
+    mgCheck();
   });
   dot.addEventListener('pointerup', () => {
     if (hold) { clearTimeout(hold); hold = null; }
+    mgStop();
     if (!drag) return;
     const moved = drag.moved; drag = null;
     if (moved < 8) {
@@ -6821,7 +7030,7 @@ function wirePin(el, m) {
       else openPhoto(m);
     } else { save(); toast(sToast, '位置を変えました'); }
   });
-  dot.addEventListener('pointercancel', () => { if (hold) clearTimeout(hold); hold = null; drag = null; });
+  dot.addEventListener('pointercancel', () => { if (hold) clearTimeout(hold); hold = null; drag = null; mgStop(); });
   dot.addEventListener('contextmenu', e => { e.preventDefault(); popMenu(e.clientX, e.clientY, pinMenu(m)); });
 
   if (pinsLocked && !m.free) tip.style.pointerEvents = 'none';
@@ -6870,6 +7079,22 @@ function pinMenu(m) {
   items.push('-', { label: 'このピンを削除', danger: true, run: () => deleteMarker(m) });
   return items;
 }
+/* v218：2本のピンを1本にまとめる（番号は小さいほう。写真は小さい番号の写真のあとに続ける） */
+async function mergePins(a, b) {
+  const ia = proj.markers.indexOf(a), ib = proj.markers.indexOf(b);
+  if (ia < 0 || ib < 0 || a === b) return;
+  const keep = ia < ib ? a : b, gone = ia < ib ? b : a;
+  const nKeep = Math.min(ia, ib) + 1, nGone = Math.max(ia, ib) + 1;
+  keep.photos = (keep.photos || []).concat(gone.photos || []);
+  keep.x = b.x; keep.y = b.y; keep.page = b.page;                     /* 置く場所は重ねた先のピンの位置 */
+  if (keep.angle === null && gone.angle !== null) { keep.angle = gone.angle; keep.len = gone.len; }
+  if (gone.note) keep.note = keep.note ? keep.note + ' ' + gone.note : gone.note;
+  delete keep.free;
+  proj.markers.splice(proj.markers.indexOf(gone), 1);
+  if (photoCtx && photoCtx.markerId === gone.id) photoCtx.markerId = keep.id;
+  await save(); layoutPins();
+  toast(sToast, `${nGone}番を${nKeep}番に合体しました（写真${keep.photos.length}枚）。${nGone}番より後ろの番号は1つずつ詰まります`, 4500);
+}
 async function deleteMarker(m) {
   const i = proj.markers.indexOf(m);
   if (i < 0) return;
@@ -6898,7 +7123,6 @@ function setUiMode(simple, quiet) {
     if (sheetTool.mode === 'img') setSheetMode('pan');
     if (memoOpen) openMemo(false);
     if (plEl.classList.contains('on')) openPhotoList(false);
-    if (thumbsOpen) $('#vThumb').click();
   }
   if (!quiet) toast(sToast, simple ? 'シンプルモードにしました' : '全モードにしました');
 }
@@ -9928,20 +10152,33 @@ $('#calcKeys').querySelectorAll('button').forEach(b => {
   b.addEventListener('pointerdown', e => e.stopPropagation());
 });
 
-function openCalc(on) {
+/* v218：電卓は図面（sWrap）と写真（pWrap）のどちらにも出せる。位置はそれぞれ覚える */
+const calcPosOf = {};
+const calcBox = () => (calcEl.parentNode || sWrap).getBoundingClientRect();
+function openCalc(on, host) {
+  host = host || calcEl.parentNode || sWrap;
+  if (on && calcEl.parentNode !== host) host.appendChild(calcEl);
   calcOpen = on;
   calcEl.classList.toggle('on', on);
-  $('#sCalc').classList.toggle('on', on);
+  $('#sCalc').classList.toggle('on', on && calcEl.parentNode === sWrap);
+  $('#pCalcBtn').classList.toggle('on', on && calcEl.parentNode === pWrap);
   if (!on) return;
-  const r = wbox();
-  if (!calcPos) calcPos = { x: Math.max(10, r.width - 266), y: Math.max(10, r.height - 396) };
+  const r = host.getBoundingClientRect();
+  const key = host.id || 'x';
+  if (!calcPosOf[key]) calcPosOf[key] = host === pWrap
+    ? { x: Math.max(10, r.width - 266 - 64), y: Math.max(10, r.height - 396 - 10) }
+    : { x: Math.max(10, r.width - 266), y: Math.max(10, r.height - 396) };
+  calcPos = calcPosOf[key];
   calcPos.x = clamp(calcPos.x, -180, r.width - 70);
   calcPos.y = clamp(calcPos.y, 0, r.height - 50);
   calcEl.style.left = calcPos.x + 'px';
   calcEl.style.top = calcPos.y + 'px';
   calcShow();
 }
-$('#sCalc').onclick = () => openCalc(!calcOpen);
+$('#sCalc').onclick = () => openCalc(!(calcOpen && calcEl.parentNode === sWrap), sWrap);
+$('#pCalcBtn').onclick = e => { e.stopPropagation(); openCalc(!(calcOpen && calcEl.parentNode === pWrap), pWrap); };
+['pointerdown', 'touchstart', 'wheel'].forEach(ev => $('#pCalcBtn').addEventListener(ev, e => e.stopPropagation(), { passive: true }));
+['pointerdown', 'touchstart', 'wheel'].forEach(ev => calcEl.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
 $('#calcClose').onclick = e => { e.stopPropagation(); openCalc(false); };
 
 (() => {
@@ -9955,7 +10192,7 @@ $('#calcClose').onclick = e => { e.stopPropagation(); openCalc(false); };
   });
   head.addEventListener('pointermove', e => {
     if (!d) return;
-    const r = wbox();
+    const r = calcBox();
     calcPos.x = clamp(d.px + (e.clientX - d.x), -180, r.width - 70);
     calcPos.y = clamp(d.py + (e.clientY - d.y), 0, r.height - 50);
     calcEl.style.left = calcPos.x + 'px';
@@ -11181,7 +11418,7 @@ addEventListener('resize', () => { invalidateBoxes(); if (proj && $('#sheet').cl
 document.addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('keydown', e => {
   const ae = document.activeElement;
-  if (calcOpen && !(ae && /INPUT|TEXTAREA/.test(ae.tagName))) {
+  if (calcOpen && calcEl.offsetParent && !(ae && /INPUT|TEXTAREA/.test(ae.tagName))) {
     const k = e.key;
     let hit = null;
     if (k >= '0' && k <= '9') hit = k;
