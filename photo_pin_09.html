@@ -698,6 +698,19 @@ body.sv #pendView.on{display:flex}
 .th span{display:block;text-align:center;font-size:11px;color:var(--text-dim);margin-top:3px}
 .th.cur canvas{box-shadow:0 0 0 2.5px var(--amber),0 2px 8px rgba(0,0,0,.5)}
 .th.cur span{color:var(--amber);font-weight:700}
+.th{user-select:none;-webkit-user-select:none}
+.th.sel canvas{box-shadow:0 0 0 3px #4aa3ff,0 0 10px 2px rgba(74,163,255,.6)}
+.th.sel span{color:#8cc4ff;font-weight:700}
+.calchist{position:absolute;left:0;right:0;bottom:0;display:none;flex-direction:column;background:#141a20;overflow:auto;z-index:2}
+.calc.hist .calchist{display:flex}
+.calchist .hh{padding:8px 12px 6px;font-size:11.5px;color:var(--text-dim)}
+.calchist button{display:block;width:100%;text-align:right;padding:9px 12px;border-top:1px solid var(--line);background:none;color:var(--text)}
+.calchist button:hover,.calchist button:active{background:#232c36}
+.calchist button small{display:block;font-size:11.5px;color:var(--text-dim);word-break:break-all}
+.calchist button b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.calchist .none{padding:18px 12px;color:var(--text-dim);font-size:13px;text-align:center}
+.calchist .clr{color:#ff8a80;font-size:12px;text-align:center}
+#calcHistBtn.on{background:#1f8bff;color:#fff}
 /* v201/v203：ページごとのメモ（10文字まで）。iPadでキーボードが確実に出るよう、最初から本物の入力欄を置く */
 .th textarea.thlab{display:block;width:calc(100% - 4px);box-sizing:border-box;margin:3px 2px 0;padding:3px 5px;min-height:24px;
   resize:none;overflow:hidden;font:inherit;font-size:12px;line-height:1.35;text-align:center;word-break:break-all;
@@ -904,7 +917,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：218（2026/12/10）</div>
+      <div class="sub" id="verMsg">アプリの版：219（2026/12/10）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -1015,7 +1028,8 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
     </div>
     <div class="calc" id="calc">
       <div class="calchead" id="calcHead"><span>電卓</span><div class="sp"></div>
-        <button id="calcClose">閉じる</button></div>
+        <button id="calcHistBtn">履歴</button><button id="calcClose">閉じる</button></div>
+      <div class="calchist" id="calcHist"></div>
       <div class="calcout"><div class="calcsub" id="calcSub"></div><div class="calcval" id="calcVal">0</div></div>
       <div class="calckeys" id="calcKeys">
         <button data-k="C" class="fn">C</button><button data-k="BS" class="fn">⌫</button>
@@ -4579,12 +4593,33 @@ function pageLabelBox(i) {
   return t;
 }
 /* v218：ページ一覧のページを右クリック（iPadは長押し）→ メニュー */
+/* v219：ページ一覧の複数選択（Shift＝範囲、Ctrl／⌘＝1枚ずつ足す・外す） */
+const thumbSel = new Set();
+let thumbAnchor = null;
+function thumbSelMark() {
+  [...thumbsEl.children].forEach(d => d.classList.toggle('sel', thumbSel.has(+d.dataset.pi)));
+}
+function thumbPick(i, e) {
+  if (e.shiftKey && thumbAnchor !== null && slotOf[thumbAnchor] !== undefined) {
+    const a = slotOf[thumbAnchor], b = slotOf[i];
+    if (!(e.ctrlKey || e.metaKey)) thumbSel.clear();
+    for (let k = Math.min(a, b); k <= Math.max(a, b); k++) if (layout[k]) thumbSel.add(layout[k].pi);
+  } else {
+    if (!thumbSel.size && thumbAnchor === null) thumbSel.add(pageIdx);
+    if (thumbSel.has(i)) thumbSel.delete(i); else thumbSel.add(i);
+    thumbAnchor = i;
+  }
+  thumbSelMark();
+  if (thumbSel.size > 1) toast(sToast, `${thumbSel.size}ページを選んでいます（右クリックで「選択ページをすべて削除」）`, 2500);
+}
 function wireThumbMenu(d, i) {
-  const menu = (x, y) => popMenu(x, y, [
-    { label: `${i + 1}ページを開く`, run: () => goPage(i) },
-    '-',
-    { label: 'この1枚を削除', danger: true, run: () => deletePageAsk(i) }
-  ]);
+  const menu = (x, y) => {
+    const many = thumbSel.size > 1 && thumbSel.has(i);
+    const items = [{ label: `${i + 1}ページを開く`, run: () => goPage(i) }, '-'];
+    if (many) items.push({ label: `選択ページをすべて削除（${thumbSel.size}ページ）`, danger: true, run: () => deletePagesAsk([...thumbSel]) });
+    items.push({ label: 'この1枚を削除', danger: true, run: () => deletePagesAsk([i]) });
+    popMenu(x, y, items);
+  };
   d.addEventListener('contextmenu', e => { if (e.target.closest('textarea')) return; e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY); });
   let h = null, sx = 0, sy = 0;
   d.addEventListener('pointerdown', e => {
@@ -4604,79 +4639,92 @@ async function pdfProtected(blob) {
     return has(head) || has(tail);
   } catch (e) { return false; }
 }
-async function deletePageAsk(i) {
-  if (!proj || !proj.pages[i]) return;
+async function deletePagesAsk(list) {
+  if (!proj) return;
   const n = proj.pages.length;
-  if (n <= 1) { alert('1ページだけの図面は、ページを削除できません'); return; }
+  const del = [...new Set(list)].filter(i => proj.pages[i]).sort((x, y) => x - y);
+  if (!del.length) return;
+  if (del.length >= n) { alert(n <= 1 ? '1ページだけの図面は、ページを削除できません' : 'すべてのページは削除できません。1ページ以上残してください'); return; }
   const pb = await DB.get('files', proj.id + '::pdf').catch(() => null);
   if (pb && await pdfProtected(pb)) { alert(PROTECT_MSG); return; }
-  const pins = proj.markers.filter(m => m.page === i);
+  const on = new Set(del);
+  const pins = proj.markers.filter(m => on.has(m.page));
   const nPh = pins.reduce((a, m) => a + (m.photos || []).length, 0);
-  const n360 = (proj.p360 || []).filter(v => v.page === i).length;
+  const n360 = (proj.p360 || []).filter(v => on.has(v.page)).length;
+  const any = f => del.some(f);
   const other = [
-    (proj.ink[i] || []).length ? '手書き・塗り' : '',
-    (proj.memos[i] || []).length ? 'メモ' : '',
-    (proj.blanks[i] || []).length ? '白紙' : '',
-    (proj.zooms[i] || []).length ? '拡大コピー' : '',
-    (proj.notes || []).some(x => x.page === i) ? '付箋' : '',
-    (proj.imgs || []).some(x => x.page === i) ? '貼り付けた画像' : ''
+    any(i => (proj.ink[i] || []).length) ? '手書き・塗り' : '',
+    any(i => (proj.memos[i] || []).length) ? 'メモ' : '',
+    any(i => (proj.blanks[i] || []).length) ? '白紙' : '',
+    any(i => (proj.zooms[i] || []).length) ? '拡大コピー' : '',
+    (proj.notes || []).some(x => on.has(x.page)) ? '付箋' : '',
+    (proj.imgs || []).some(x => on.has(x.page)) ? '貼り付けた画像' : ''
   ].filter(Boolean);
-  const lab = proj.pages[i].label ? `（${String(proj.pages[i].label).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])}）` : '';
-  dialog(`<h3>${i + 1}ページ${lab}を削除しますか</h3>
+  const e = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  const nums = del.map(i => i + 1);
+  const numTxt = nums.length > 12 ? nums.slice(0, 12).join('・') + ` ほか${nums.length - 12}ページ` : nums.join('・');
+  const title = del.length === 1
+    ? `${del[0] + 1}ページ${proj.pages[del[0]].label ? '（' + e(proj.pages[del[0]].label) + '）' : ''}を削除しますか`
+    : `選んだ ${del.length}ページを削除しますか`;
+  const word = del.length === 1 ? 'このページ' : '選んだページ';
+  dialog(`<h3>${title}</h3>
     <ul class="repl-sum">
-      <li>図面（PDF）からこのページを取り除きます。後ろのページは1つずつ前に詰まります（${n}ページ → ${n - 1}ページ）</li>
-      ${pins.length ? `<li>このページのカメラピン ${pins.length}本は消えます。写真 ${nPh}枚は消さずに「配置なし写真」に移します</li>` : ''}
-      ${n360 ? `<li>このページの360°マーク ${n360}個は消えます</li>` : ''}
-      ${other.length ? `<li>このページの${other.join('・')}も消えます</li>` : ''}
+      ${del.length > 1 ? `<li>削除するページ：${numTxt}</li>` : ''}
+      <li>図面（PDF）から${word}を取り除きます。後ろのページは前に詰まります（${n}ページ → ${n - del.length}ページ）</li>
+      ${pins.length ? `<li>${word}のカメラピン ${pins.length}本は消えます。写真 ${nPh}枚は消さずに「配置なし写真」に移します</li>` : ''}
+      ${n360 ? `<li>${word}の360°マーク ${n360}個は消えます</li>` : ''}
+      ${other.length ? `<li>${word}の${other.join('・')}も消えます</li>` : ''}
       <li class="repl-warn">ページの削除は「戻す」で元に戻せません</li>
     </ul>
     <div class="row"><button data-x>やめる</button><button class="dng" data-go>削除する</button></div>`, (c, close) => {
     c.querySelector('[data-x]').onclick = close;
-    c.querySelector('[data-go]').onclick = () => { close(); deletePage(i); };
+    c.querySelector('[data-go]').onclick = () => { close(); deletePages(del); };
   });
 }
-async function deletePage(i) {
-  if (!proj || !proj.pages[i]) return;
+async function deletePages(del) {
+  if (!proj) return;
   const P = proj, n = P.pages.length;
-  busy(true, 'ページを削除しています…');
+  del = [...new Set(del)].filter(i => i >= 0 && i < n).sort((x, y) => x - y);
+  if (!del.length || del.length >= n) return;
+  const on = new Set(del);
+  const nw = []; { let k = 0; for (let i = 0; i < n; i++) nw.push(on.has(i) ? -1 : k++); }   /* 元のページ番号 → 新しい番号（消すページは -1） */
+  busy(true, `ページを削除しています…（${del.length}ページ）`);
   try {
     await save();
     const blob = await DB.get('files', P.id + '::pdf');
     const doc = await PDFLib.PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
     if (doc.isEncrypted) { busy(false); alert(PROTECT_MSG); return; }
     if (doc.getPageCount() !== n) throw new Error(`ページ数が合いません（PDF ${doc.getPageCount()}／図面 ${n}）`);
-    doc.removePage(i);
+    for (let k = del.length - 1; k >= 0; k--) doc.removePage(del[k]);
     const nb = new Blob([await doc.save()], { type: 'application/pdf' });
-    /* ページごとのデータを詰める */
-    const sh = k => (+k > i ? +k - 1 : +k);
     for (const key of ['ink', 'memos', 'zooms', 'blanks']) {
       const o = P[key] || {}, no = {};
-      for (const k in o) { if (+k === i) continue; no[sh(k)] = o[k]; }
+      for (const k in o) { const t = nw[+k]; if (t === undefined || t < 0) continue; no[t] = o[k]; }
       P[key] = no;
     }
-    const gone = P.markers.filter(m => m.page === i), keepPh = [];
-    gone.forEach(m => keepPh.push(...(m.photos || [])));
-    P.markers = P.markers.filter(m => m.page !== i);
-    P.markers.forEach(m => { if (m.page > i) m.page--; });
+    const keepPh = [];
+    P.markers.filter(m => on.has(m.page)).forEach(m => keepPh.push(...(m.photos || [])));
+    P.markers = P.markers.filter(m => !on.has(m.page));
+    P.markers.forEach(m => { m.page = nw[m.page]; });
     if (keepPh.length) P.loose = (P.loose || []).concat(keepPh);
     for (const key of ['notes', 'imgs', 'p360']) {
       if (!Array.isArray(P[key])) continue;
-      P[key] = P[key].filter(v => v.page !== i);
-      P[key].forEach(v => { if (v.page > i) v.page--; });
+      P[key] = P[key].filter(v => !on.has(v.page));
+      P[key].forEach(v => { v.page = nw[v.page]; });
     }
-    P.pages.splice(i, 1);
+    P.pages = P.pages.filter((p, i) => !on.has(i));
     await DB.put('files', nb, P.id + '::pdf');
-    /* 表示用の保存（作り直せる）は消す */
     try { for (const k of await DB.keys('files')) { const s2 = String(k); if (s2.startsWith(P.id + '::') && /::(low::|lowidx$|rt::|rtidx$)/.test(s2)) await DB.del('files', k).catch(() => { }); } } catch (e) { }
     undoStack.length = 0; inkHistory.length = 0;
+    thumbSel.clear(); thumbAnchor = null;
     await save();
     if (tabs[curTab] && tabs[curTab].id === P.id) { tabs[curTab].proj = P; tabs[curTab].st = null; }
     await openProjectInner(P.id, null, P);
-    const to = Math.min(i, P.pages.length - 1);
+    const to = Math.min(del[0], P.pages.length - 1);
     requestAnimationFrame(() => requestAnimationFrame(() => goPage(to)));
     if (thumbsOpen) buildThumbs();
     busy(false);
-    toast(sToast, `${i + 1}ページを削除しました（全${P.pages.length}ページ）` + (keepPh.length ? `　写真${keepPh.length}枚は「配置なし写真」へ` : ''), 4000);
+    toast(sToast, `${del.length === 1 ? (del[0] + 1) + 'ページ' : del.length + 'ページ'}を削除しました（全${P.pages.length}ページ）` + (keepPh.length ? `　写真${keepPh.length}枚は「配置なし写真」へ` : ''), 4000);
   } catch (e) {
     busy(false);
     alert('ページを削除できませんでした\n' + (e.message || e));
@@ -4684,6 +4732,7 @@ async function deletePage(i) {
 }
 async function buildThumbs() {
   thumbsEl.innerHTML = '';
+  [...thumbSel].forEach(i => { if (!proj.pages[i]) thumbSel.delete(i); });
   const cw = Math.max(78, thumbW - 24);
   thumbRenderW = Math.min(cw, 200);
   const n = layout.length;
@@ -4700,7 +4749,14 @@ async function buildThumbs() {
     d.appendChild(c); d.appendChild(s);
     const lb = pageLabelBox(i);                                         /* v201/v203：ページの内容メモ */
     d.insertBefore(lb, s);                                            /* v202：メモを上、ページ番号を下に */
-    d.onclick = () => { if (d._held) { d._held = false; return; } goSlot(slot); markThumb(); };
+    d.dataset.pi = i;
+    if (thumbSel.has(i)) d.classList.add('sel');
+    d.onclick = e => {
+      if (d._held) { d._held = false; return; }
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { thumbPick(i, e); return; }   /* v219：Shift／Ctrlで複数選択 */
+      thumbSel.clear(); thumbSel.add(i); thumbAnchor = i; thumbSelMark();
+      goSlot(slot); markThumb();
+    };
     wireThumbMenu(d, i);                                                /* v218：右クリック／長押しで「この1枚を削除」 */
     thumbsEl.appendChild(d);
   }
@@ -10088,7 +10144,40 @@ $('#btnPhotoBk').onclick = () => { closeDrops(); openPhotoBackup(); };
    ========================================================= */
 const calcEl = $('#calc');
 let calcOpen = false, calcPos = null;
-const cal = { cur: '0', acc: null, op: null, fresh: true, err: false };
+const cal = { cur: '0', acc: null, op: null, fresh: true, err: false, ex: [] };
+/* v219：計算の履歴（新しい順に10件。この端末に保存） */
+let calcHist = [];
+try { const v = JSON.parse(localStorage.getItem('pp_calchist') || '[]'); if (Array.isArray(v)) calcHist = v.slice(0, 10); } catch (e) { }
+function calcHistAdd(expr, val) {
+  calcHist.unshift({ e: expr, v: val, t: Date.now() });
+  calcHist = calcHist.slice(0, 10);
+  try { localStorage.setItem('pp_calchist', JSON.stringify(calcHist)); } catch (e) { }
+}
+function calcHistShow(on) {
+  calcEl.classList.toggle('hist', on);
+  $('#calcHistBtn').classList.toggle('on', on);
+  if (!on) return;
+  const box = $('#calcHist');
+  box.style.top = ($('#calcHead').offsetHeight || 40) + 'px';
+  box.innerHTML = '';
+  if (!calcHist.length) { box.innerHTML = '<div class="none">まだ履歴がありません。<br>「＝」を押した計算が10件まで残ります。</div>'; return; }
+  const hh = document.createElement('div'); hh.className = 'hh'; hh.textContent = '選ぶと、その答えから続けて計算できます（新しい順）'; box.appendChild(hh);
+  calcHist.forEach(h => {
+    const b = document.createElement('button');
+    b.innerHTML = '<small></small><b></b>';
+    b.querySelector('small').textContent = h.e + ' =';
+    b.querySelector('b').textContent = h.v;
+    b.onclick = e => {
+      e.stopPropagation();
+      cal.cur = h.v; cal.acc = null; cal.op = null; cal.fresh = true; cal.err = false; cal.ex = [];
+      calcHistShow(false); calcShow();
+    };
+    box.appendChild(b);
+  });
+  const c = document.createElement('button'); c.className = 'clr'; c.textContent = '履歴を消す';
+  c.onclick = e => { e.stopPropagation(); calcHist = []; try { localStorage.removeItem('pp_calchist'); } catch (er) { } calcHistShow(true); };
+  box.appendChild(c);
+}
 
 function calcFmt(v) {
   if (!isFinite(v)) return 'エラー';
@@ -10122,7 +10211,7 @@ function calcKey(k) {
     if (cal.fresh) { cal.cur = '0.'; cal.fresh = false; }
     else if (!cal.cur.includes('.')) cal.cur += '.';
   } else if (k === 'C') {
-    cal.cur = '0'; cal.acc = null; cal.op = null; cal.fresh = true; cal.err = false;
+    cal.cur = '0'; cal.acc = null; cal.op = null; cal.fresh = true; cal.err = false; cal.ex = [];
   } else if (k === 'BS') {
     if (!cal.fresh) {
       cal.cur = cal.cur.length > 1 ? cal.cur.slice(0, -1) : '0';
@@ -10137,12 +10226,19 @@ function calcKey(k) {
     const v = parseFloat(cal.cur);
     cal.cur = calcFmt(v * v); cal.fresh = true;
   } else if (k === '+' || k === '-' || k === '*' || k === '/') {
+    const SY = { '+': '＋', '-': '−', '*': '×', '/': '÷' };
+    if (cal.fresh && cal.op !== null) {                     /* 記号の押し直し：計算はせず記号だけ変える */
+      cal.op = k; if (cal.ex.length) cal.ex[cal.ex.length - 1] = SY[k]; calcShow(); return;
+    }
+    cal.ex.push(cal.cur, SY[k]);
     const r = calcApply();
     if (!isFinite(r)) { cal.err = true; calcShow(); return; }
     cal.acc = r; cal.cur = calcFmt(r); cal.op = k; cal.fresh = true;
   } else if (k === '=') {
     const r = calcApply();
-    if (!isFinite(r)) { cal.err = true; calcShow(); return; }
+    if (!isFinite(r)) { cal.err = true; cal.ex = []; calcShow(); return; }
+    if (cal.op !== null) { cal.ex.push(cal.cur); calcHistAdd(cal.ex.join(' '), calcFmt(r)); }
+    cal.ex = [];
     cal.cur = calcFmt(r); cal.acc = null; cal.op = null; cal.fresh = true;
   }
   calcShow();
@@ -10179,7 +10275,8 @@ $('#sCalc').onclick = () => openCalc(!(calcOpen && calcEl.parentNode === sWrap),
 $('#pCalcBtn').onclick = e => { e.stopPropagation(); openCalc(!(calcOpen && calcEl.parentNode === pWrap), pWrap); };
 ['pointerdown', 'touchstart', 'wheel'].forEach(ev => $('#pCalcBtn').addEventListener(ev, e => e.stopPropagation(), { passive: true }));
 ['pointerdown', 'touchstart', 'wheel'].forEach(ev => calcEl.addEventListener(ev, e => e.stopPropagation(), { passive: true }));
-$('#calcClose').onclick = e => { e.stopPropagation(); openCalc(false); };
+$('#calcClose').onclick = e => { e.stopPropagation(); calcHistShow(false); openCalc(false); };
+$('#calcHistBtn').onclick = e => { e.stopPropagation(); calcHistShow(!calcEl.classList.contains('hist')); };
 
 (() => {
   let d = null;
@@ -11429,7 +11526,7 @@ addEventListener('keydown', e => {
     else if (k === 'Delete' || k === 'c' || k === 'C') hit = 'C';
     else if (k === 'r' || k === 'R') hit = 'sqrt';
     if (hit) { calcKey(hit); e.preventDefault(); return; }
-    if (k === 'Escape') { openCalc(false); e.preventDefault(); return; }
+    if (k === 'Escape') { if (calcEl.classList.contains('hist')) calcHistShow(false); else openCalc(false); e.preventDefault(); return; }
   }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey
       && !(ae && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable)) && !$('#scrim').classList.contains('on')) {
