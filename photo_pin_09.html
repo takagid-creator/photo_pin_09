@@ -917,7 +917,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：219（2026/12/10）</div>
+      <div class="sub" id="verMsg">アプリの版：220（2026/12/10）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -4616,6 +4616,8 @@ function wireThumbMenu(d, i) {
   const menu = (x, y) => {
     const many = thumbSel.size > 1 && thumbSel.has(i);
     const items = [{ label: `${i + 1}ページを開く`, run: () => goPage(i) }, '-'];
+    if (many) items.push({ label: `選択ページを別のPDFファイルとしてコピー（${thumbSel.size}ページ）`, run: () => copyPagesAsNew([...thumbSel]) });
+    items.push({ label: 'このページを別のPDFファイルとしてコピー', run: () => copyPagesAsNew([i]) }, '-');
     if (many) items.push({ label: `選択ページをすべて削除（${thumbSel.size}ページ）`, danger: true, run: () => deletePagesAsk([...thumbSel]) });
     items.push({ label: 'この1枚を削除', danger: true, run: () => deletePagesAsk([i]) });
     popMenu(x, y, items);
@@ -4639,6 +4641,62 @@ async function pdfProtected(blob) {
     return has(head) || has(tail);
   } catch (e) { return false; }
 }
+/* v220：選んだページを、写真・書き込みごと別の図面（PDF）としてコピーし、同じフォルダに作る。元の図面は変えない */
+async function copyPagesAsNew(list) {
+  if (!proj) return;
+  const S = proj, n = S.pages.length;
+  const sel = [...new Set(list)].filter(i => i >= 0 && i < n).sort((x, y) => x - y);
+  if (!sel.length) return;
+  const pb = await DB.get('files', S.id + '::pdf').catch(() => null);
+  if (!pb) { alert('元の図面のPDFが見つかりません'); return; }
+  if (await pdfProtected(pb)) { alert(PROTECT_COPY_MSG); return; }
+  const nw = new Array(n).fill(-1); sel.forEach((i, k) => { nw[i] = k; });
+  const on = new Set(sel);
+  busy(true, `別の図面としてコピーしています…（${sel.length}ページ）`);
+  try {
+    await save();
+    const src = await PDFLib.PDFDocument.load(await pb.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+    if (src.isEncrypted) { busy(false); alert(PROTECT_COPY_MSG); return; }
+    if (src.getPageCount() !== n) throw new Error(`ページ数が合いません（PDF ${src.getPageCount()}／図面 ${n}）`);
+    const out = await PDFLib.PDFDocument.create();
+    (await out.copyPages(src, sel)).forEach(pg => out.addPage(pg));
+    const nb = new Blob([await out.save()], { type: 'application/pdf' });
+    const C = JSON.parse(JSON.stringify(S));                     /* 元のデータには触らない */
+    const name = S.name + (sel.length === 1 ? `（${sel[0] + 1}ページ）` : `（${sel.length}ページ分）`);
+    const P = {
+      id: uid(), name, updatedAt: Date.now(),
+      pages: sel.map(i => C.pages[i]), markers: [], ink: {}, photos: {}, memos: {}, zooms: {}, blanks: {},
+      notes: [], recordings: [], imgs: [], p360: [], loose: [], pinSize: C.pinSize || 'M'
+    };
+    const rec = await DB.get('projects', S.id).catch(() => null);
+    if (rec && rec.folder) P.folder = rec.folder;
+    for (const key of ['ink', 'memos', 'zooms', 'blanks']) {
+      const o = C[key] || {};
+      for (const k in o) { const t = nw[+k]; if (t === undefined || t < 0) continue; P[key][t] = o[k]; }
+    }
+    P.markers = (C.markers || []).filter(m => on.has(m.page)).map(m => Object.assign(m, { page: nw[m.page] }));
+    for (const key of ['notes', 'imgs', 'p360']) P[key] = (C[key] || []).filter(v => on.has(v.page)).map(v => Object.assign(v, { page: nw[v.page] }));
+    /* 写真・貼り付け画像・360°のファイルをコピー */
+    const cp = async (from, to) => { const b = await DB.get('files', S.id + '::' + from).catch(() => null); if (b) await DB.put('files', b, P.id + '::' + to); return !!b; };
+    let nPh = 0;
+    for (const m of P.markers) for (const pid of (m.photos || [])) {
+      if (P.photos[pid]) continue;
+      if (C.photos[pid]) P.photos[pid] = C.photos[pid];
+      if (await cp(pid, pid)) nPh++;
+    }
+    for (const im of P.imgs) await cp('img_' + im.id, 'img_' + im.id);
+    for (const v of P.p360) { if (!v.wait) await cp(v.id, v.id); for (const m of (v.more || [])) await cp(m.id, m.id); }
+    await DB.put('files', nb, P.id + '::pdf');
+    normalizeMarkers(P);
+    await DB.put('projects', P);
+    busy(false);
+    toast(sToast, `「${name}」を同じフォルダに作りました（写真${nPh}枚もコピー）。ホームから開けます`, 5000);
+  } catch (e) {
+    busy(false);
+    alert('コピーできませんでした\n' + (e.message || e));
+  }
+}
+const PROTECT_COPY_MSG = 'このPDFには作成元で保護（セキュリティ設定）がかかっているため、アプリではページを別のファイルにコピーできません。\n作成元で保護を外したPDFを読み込み直してください。';
 async function deletePagesAsk(list) {
   if (!proj) return;
   const n = proj.pages.length;
