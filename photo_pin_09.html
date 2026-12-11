@@ -917,7 +917,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：221（2026/12/11）</div>
+      <div class="sub" id="verMsg">アプリの版：222（2026/12/11）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -7924,7 +7924,7 @@ function wireInkOpts(root, tool, toastEl) {
 }
 wireInkOpts($('#sInkOpts'), sheetTool, sToast);
 wireHL($('#sHL'), $('#sInkOpts'), sheetTool, sToast, () => setSheetMode('pen'));
-setSheetMode('pen');
+setSheetMode(IS_TOUCH ? 'pen' : 'pan');                 /* v222：PCは「移動」から始める */
 
 /* =========================================================
    9. 写真ビュー
@@ -9630,7 +9630,7 @@ function updateHBar() {
 
 wireInkOpts($('#pInkOpts'), photoTool, pToast);
 wireHL($('#pHL'), $('#pInkOpts'), photoTool, pToast, () => setPhotoMode('pen'));
-setPhotoMode('pen');
+setPhotoMode(IS_TOUCH ? 'pen' : 'pan');
 $('#pBack').onclick = async () => {
   await save();
   if (photoCtx) URL.revokeObjectURL(photoCtx.url);
@@ -10007,6 +10007,32 @@ function setZoomMode(m) {
   $('#zInkOpts').classList.toggle('hide', m !== 'pen');
 }
 $('#zmPan').onclick = () => setZoomMode('pan');
+/* v222：PCでは、ペンなどを最後に使ってから1分たったら「移動」に戻す */
+(function penIdleBack() {
+  if (IS_TOUCH) return;
+  let at = Date.now(), down = 0;
+  const poke = () => { at = Date.now(); };
+  addEventListener('pointerdown', () => { down++; poke(); }, true);
+  addEventListener('pointerup', () => { down = Math.max(0, down - 1); poke(); }, true);
+  addEventListener('pointercancel', () => { down = 0; }, true);
+  addEventListener('pointermove', e => { if (e.buttons) poke(); }, true);
+  addEventListener('keydown', poke, true);
+  addEventListener('wheel', poke, { capture: true, passive: true });
+  [['#mPen', '#mErase', '#mSel', '#mImg', '#mRect', '#mCircle'], ['#pmPen', '#pmErase'], ['#zmPen', '#zmErase']]
+    .flat().forEach(q => { const b = $(q); if (b) b.addEventListener('click', poke); });
+  setInterval(() => {
+    if (down || Date.now() - at < 60000) return;
+    if (document.querySelector('.thlab:focus, #sPage input')) return;
+    const back = [];
+    if (sheetTool.mode !== 'pan') { setSheetMode('pan'); back.push(sToast); }
+    if (photoTool.mode !== 'pan') { setPhotoMode('pan'); back.push(pToast); }
+    if (zoomTool.mode !== 'pan') { setZoomMode('pan'); back.push(zToast); }
+    if (!back.length) return;
+    const t = $('#photo').classList.contains('on') && !document.body.classList.contains('sv') ? pToast
+      : $('#zoom').classList.contains('on') && !document.body.classList.contains('sv') ? zToast : sToast;
+    toast(t, '1分使わなかったので「移動」に戻しました', 2500);
+  }, 5000);
+})();
 $('#zmPen').onclick = () => setZoomMode('pen');
 $('#zmErase').onclick = () => setZoomMode('erase');
 $('#zFit').onclick = fitZoom;
@@ -10017,7 +10043,7 @@ $('#zUndo').onclick = () => {
 
 wireInkOpts($('#zInkOpts'), zoomTool, zToast);
 wireHL($('#zHL'), $('#zInkOpts'), zoomTool, zToast, () => setZoomMode('pen'));
-setZoomMode('pen');
+setZoomMode(IS_TOUCH ? 'pen' : 'pan');
 $('#zBack').onclick = async () => {
   await save(); zCur = null; zBlank = false;
   for (const c of [zImgC, zInkC]) { c.width = c.height = 0; c.style.display = 'none'; }
