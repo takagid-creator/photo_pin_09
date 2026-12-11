@@ -917,7 +917,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：220（2026/12/10）</div>
+      <div class="sub" id="verMsg">アプリの版：221（2026/12/11）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -3363,6 +3363,8 @@ async function openProjectInner(id, st, cached) {
     sheetView.apply();
     await renderVisible();
   } else {
+    const lp = lastPgOf(proj.id);                 /* v221：前に見ていたページから始める */
+    if (lp > 0 && lp < proj.pages.length && slotOf[lp] !== undefined) pageIdx = lp;
     fitSheet();
     await renderVisible();
     requestAnimationFrame(() => requestAnimationFrame(fitSheet));
@@ -3536,9 +3538,58 @@ function saveSoon() {
   };
   saveT = setTimeout(tick, 1200);
 }
-addEventListener('pagehide', () => { if (saveDirty) save(); });
+/* v221：開いていたページを覚えておく
+   ・他のアプリから戻ったとき：離れる前の表示位置に戻す
+   ・図面を開いたとき：前に見ていたページから始める
+   ・iPadがアプリを閉じてしまっていたとき：開いていた図面（タブ）を開き直す */
+let resumeSnap = null, resumeHold = false, lastPgT = null;
+function lastPgMap() { try { return JSON.parse(localStorage.getItem('pp_lastpg') || '{}') || {}; } catch (e) { return {}; } }
+function lastPgRemember() {
+  if (!proj) return;
+  const id = proj.id, pi = pageIdx;
+  clearTimeout(lastPgT);
+  lastPgT = setTimeout(() => {
+    const m = lastPgMap();
+    if (m[id] && m[id].p === pi) return;
+    m[id] = { p: pi, t: Date.now() };
+    const ks = Object.keys(m);
+    if (ks.length > 300) ks.sort((a, b) => m[a].t - m[b].t).slice(0, ks.length - 300).forEach(k => delete m[k]);
+    try { localStorage.setItem('pp_lastpg', JSON.stringify(m)); } catch (e) { }
+  }, 500);
+}
+function lastPgOf(id) { const v = lastPgMap()[id]; return v && v.p >= 0 ? v.p : 0; }
+function resumeWrite() {
+  try {
+    const onDoc = proj && !$('#home').classList.contains('on') && tabs.length;
+    if (onDoc) localStorage.setItem('pp_resume', JSON.stringify({ t: Date.now(), ids: tabs.map(t => t.id), cur: proj.id }));
+    else localStorage.removeItem('pp_resume');
+  } catch (e) { }
+}
+function resumeSnapTake() {
+  if (!proj || !sheetOn()) { resumeSnap = null; return; }
+  const r = wbox();
+  if (r.height < 80 || r.width < 80) return;
+  resumeSnap = { id: proj.id, pi: pageIdx, s: sheetView.scale, tx: sheetView.tx, ty: sheetView.ty, w: Math.round(r.width), h: Math.round(r.height) };
+}
+function resumeSnapPut() {
+  const S = resumeSnap;
+  if (!S || !proj || proj.id !== S.id || !sheetOn()) return;
+  const r = wbox();
+  if (r.height < 80 || r.width < 80) return;
+  invalidateBoxes();
+  if (Math.abs(r.width - S.w) < 3 && Math.abs(r.height - S.h) < 3) {
+    sheetView.scale = S.s; sheetView.tx = S.tx; sheetView.ty = S.ty; sheetView.apply();
+  } else { pageIdx = S.pi; fitSheet(); }
+  pageIdx = S.pi; updatePageLabel(); scheduleRerender();
+}
+addEventListener('pagehide', () => { if (saveDirty) save(); resumeSnapTake(); resumeWrite(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (saveDirty) save(); return; }
+  if (document.hidden) { resumeSnapTake(); resumeWrite(); if (saveDirty) save(); return; }
+  /* 戻ってきたとき：画面の大きさが落ち着いてから、離れる前の位置に戻す */
+  if (resumeSnap) {
+    resumeHold = true;
+    [120, 450, 1000].forEach((ms, k, a) => setTimeout(() => { resumeSnapPut(); if (k === a.length - 1) { resumeHold = false; resumeSnap = null; } }, ms));
+  }
   /* 戻ってきたとき：保存の窓口が生きているか確かめ、残っている変更を保存 */
   DB.get('projects', '__ping__').catch(() => { }).then(() => { if (saveDirty) save(); });
 });
@@ -4898,8 +4949,10 @@ function updatePageLabel() {
   if (!layout.length) return;
   if ($('#sPage').querySelector('input')) { const r0 = wbox(); pageIdx = docToPage({ x: 0, y: (r0.height / 2 - sheetView.ty) / sheetView.scale }).i; return; }
   const r = wbox();
+  if (document.hidden || r.height < 80 || r.width < 80) return;      /* v221：他のアプリへ切り替え中の仮の大きさでは数えない */
   const cy = (r.height / 2 - sheetView.ty) / sheetView.scale;
   pageIdx = docToPage({ x: 0, y: cy }).i;
+  lastPgRemember();
   $('#sPage').textContent = filterOn
     ? `${pageIdx + 1} / ${proj.pages.length}（${layout.length}）`
     : `${pageIdx + 1} / ${proj.pages.length}`;
@@ -4908,7 +4961,7 @@ function updatePageLabel() {
 if (typeof ResizeObserver !== 'undefined') {
   let roT;
   new ResizeObserver(() => {
-    if (!sheetOn()) return;
+    if (!sheetOn() || document.hidden) return;
     invalidateBoxes();
     clearTimeout(roT);
     roT = setTimeout(() => {
@@ -8219,7 +8272,10 @@ function setSplit(on) {
   try { localStorage.setItem('pp_split', on ? '1' : '0'); } catch (e) { }
   $('#vSplit').classList.toggle('on', on);
   const cur = ['photo', 'zoom'].find(id => $('#' + id).classList.contains('on')) || ($('#sheet').classList.contains('on') ? 'sheet' : null);
-  if (cur) show(cur);
+  /* v221：2分割をやめたときは、右側（写真・拡大コピー）を閉じて図面に戻る */
+  if (!on && cur === 'photo') { plReturn = false; $('#pBack').click(); }
+  else if (!on && cur === 'zoom') $('#zBack').click();
+  else if (cur) show(cur);
   toast(sToast, on ? '2分割にしました（左に図面、右に写真・拡大コピーなどが出ます）' : '2分割をやめました');
 }
 $('#vSplit').classList.toggle('on', splitWant);
@@ -11569,7 +11625,7 @@ async function shrinkPdf(file, targetLong) {
 /* =========================================================
    11. 起動
    ========================================================= */
-addEventListener('resize', () => { invalidateBoxes(); if (proj && $('#sheet').classList.contains('on')) { fitSheet(); layoutMemo(); layoutQA(); layoutCS(); } });
+addEventListener('resize', () => { invalidateBoxes(); if (document.hidden || resumeHold) return; if (proj && $('#sheet').classList.contains('on')) { fitSheet(); layoutMemo(); layoutQA(); layoutCS(); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('keydown', e => {
   const ae = document.activeElement;
@@ -11646,6 +11702,21 @@ try { if (localStorage.getItem('pp_uimode') === 'simple') setUiMode(true, true);
     $('#boot').classList.add('hide');
     show('home');
     drawHome();
+    /* v221：図面を開いたままiPadがアプリを閉じた（他のアプリを使っている間など）ときは、開いていた図面を開き直す */
+    try {
+      const R = JSON.parse(localStorage.getItem('pp_resume') || 'null');
+      if (R && Date.now() - R.t < 24 * 3600e3 && Array.isArray(R.ids) && R.ids.length) {
+        const have = new Set((await DB.all('projects')).filter(p => !p.refOf).map(p => p.id));
+        const ids = R.ids.filter(id => have.has(id)).slice(0, MAX_TABS);
+        if (ids.length) {
+          const cur = have.has(R.cur) && ids.includes(R.cur) ? R.cur : ids[0];
+          for (const id of ids) { const p = await DB.get('projects', id); if (p) tabs.push({ id, name: p.name, proj: null, st: null }); }
+          const ci = tabs.findIndex(t => t.id === cur);
+          if (ci >= 0) await switchTab(ci);
+          toast(sToast, '開いていた図面とページに戻しました', 2500);
+        }
+      }
+    } catch (e) { console.warn('resume', e); }
     setTimeout(() => trashAutoPurge().then(trashButton).catch(() => { }), 3000);   /* v196：期限（50日）を過ぎたゴミ箱の図面を消す */
   } catch (e) {
     $('#bootSpin').classList.add('hide');
