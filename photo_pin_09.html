@@ -325,7 +325,15 @@ body.hastabs .plist{top:calc(var(--tabh) + env(safe-area-inset-top))}
 .lkdot{width:26px;height:26px;border-radius:50%;border:2px dashed #ff9f1a;color:#ffb020;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .lka{color:#8d9aa9}
 .lkp{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.lkp.none{color:#8d9aa9;font-size:12px}
-.lkim{width:72px;height:36px;border-radius:5px;background:#0c1014;overflow:hidden;flex:0 0 auto}.lkim img{width:100%;height:100%;object-fit:cover}
+.lkim{width:72px;height:36px;border-radius:5px;background:#0c1014;overflow:hidden;flex:0 0 auto;cursor:pointer;position:relative;box-shadow:0 0 0 1.5px #3a4656}
+.lkim:hover,.lkim:active{box-shadow:0 0 0 2px #ffb020}
+.lkim::after{content:"360°";position:absolute;right:2px;bottom:2px;font-size:8.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.6);border-radius:3px;padding:0 3px;line-height:12px}
+.lkhint{margin:2px 0 6px;font-size:12.5px;color:#ffb020;font-weight:700}
+#lkView{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.82);display:flex;flex-direction:column;padding:18px}
+#lkView .lvh{display:flex;align-items:center;gap:10px;color:#fff;padding:0 4px 10px}
+#lkView .lvh b{font-size:15px}#lkView .lvh span{font-size:12.5px;color:#aab4c0;flex:1}
+#lkView .lvh button{background:#fff;color:#1b2333;border-radius:9px;padding:8px 16px;font-weight:800}
+#lkView iframe{flex:1;border:0;border-radius:12px;background:#000;width:100%}.lkim img{width:100%;height:100%;object-fit:cover}
 .lkn{font-size:12px;color:#eef2f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #moveBar{display:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:61;background:#1f8bff;color:#fff;border-radius:14px;padding:9px 10px 9px 14px;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:calc(100% - 24px);flex-wrap:wrap;font-size:13.5px}
 #moveBar.on{display:flex}
@@ -521,6 +529,8 @@ body.touch .pnav{opacity:.65}
 .pin .tip::after{content:"";width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;
   border-bottom:14px solid var(--amber);filter:drop-shadow(0 0 1.5px rgba(0,0,0,.8))}
 .pin.noangle .shaft,.pin.noangle .tip::after{opacity:.28}
+.pin.noangle.fixed .arm{display:none}
+.p360pin.movesrc .dot{box-shadow:0 0 0 3px #fff,0 0 0 6px #1f8bff,0 0 16px 6px rgba(31,139,255,.8)}
 .pin .dot{
   position:absolute;left:-19px;top:-19px;width:38px;height:38px;border-radius:50%;
   background:var(--amber);color:var(--amber-ink);border:2px solid #fff;
@@ -925,7 +935,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：226（2026/12/14）</div>
+      <div class="sub" id="verMsg">アプリの版：228（2026/12/14）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -6723,7 +6733,7 @@ function layoutPinsOnly() {
     if (!effVis(m.page, 'photo')) return;
     if (favOnly && !hasFav(m)) return;                                  /* v225：お気に入りだけ表示 */
     const el = document.createElement('div');
-    el.className = 'pin' + (m.angle === null ? ' noangle' : '') + (selIds && selIds.has(m.id) ? ' rsel' : '');
+    el.className = 'pin' + (m.angle === null ? ' noangle' : '') + (m.free ? '' : ' fixed') + (selIds && selIds.has(m.id) ? ' rsel' : '');
     el.innerHTML = `
       <div class="arm" style="transform:rotate(${m.angle === null ? 0 : m.angle}deg)">
         <div class="shaft"></div><div class="tip"></div>
@@ -7237,10 +7247,11 @@ function wirePin(el, m) {
     if (!drag) return;
     const moved = drag.moved; drag = null;
     if (moved < 8) {
-      if (photoMove) doPhotoMove(m);                                       /* 写真を別番号へ移動：移動先のピン */
+      if (p360Move) toast(sToast, '移動先の360°マーク（黄色）をタップしてください');
+      else if (photoMove) doPhotoMove(m);                                       /* 写真を別番号へ移動：移動先のピン */
       else if ((attachMode || !pickMode) && pendingQueue.length) attachTo(m);   /* 選ばずに既存ピンをタップ＝そのピンに追加 */
       else openPhoto(m);
-    } else { save(); toast(sToast, '位置を変えました'); }
+    } else if (!(pinsLocked && !m.free)) { save(); toast(sToast, '位置を変えました'); }   /* v227：固定中で動いていないときは出さない */
   });
   dot.addEventListener('pointercancel', () => { if (hold) clearTimeout(hold); hold = null; drag = null; mgStop(); });
   dot.addEventListener('contextmenu', e => { e.preventDefault(); popMenu(e.clientX, e.clientY, pinMenu(m)); });
@@ -7253,6 +7264,7 @@ function wirePin(el, m) {
     safeCapture(tip, e.pointerId);
     rot = true;
     if (m.angle === null) { m.angle = 0; el.classList.remove('noangle'); }
+    el.classList.toggle('fixed', !m.free);
   });
   tip.addEventListener('pointermove', e => {
     if (!rot) return;
@@ -7520,7 +7532,9 @@ function openAimSettings() {
 $('#sBannerCfg').onclick = openAimSettings;
 $('#sBannerX').onclick = () => {
   if (aimM) {                                   /* 向きなしで次へ */
+    aimM.angle = null; delete aimM.free;        /* v227：矢印なしで固定 */
     aimM = null; $('#sBannerX').textContent = 'やめる';
+    save(); layoutPins();
     if (pendingQueue.length) nextPending(); else hideBanner();
     return;
   }
@@ -9277,7 +9291,7 @@ function p360WirePin(el, v) {
     if (hold) { clearTimeout(hold); hold = null; }
     if (!drag) return;
     const moved = drag.moved; drag = null;
-    if (moved < 8) open360(v);
+    if (moved < 8) { if (p360Move) do360Move(v); else if (photoMove) toast(sToast, '移動先のカメラピン（オレンジ）をタップしてください'); else open360(v); }
     else if (!pinsLocked) { save(); toast(sToast, '位置を変えました'); }
   });
   dot.addEventListener('pointercancel', () => { if (hold) clearTimeout(hold); hold = null; drag = null; });
@@ -9344,7 +9358,7 @@ async function open360(v, fromList) {
   const sv = document.body.classList.contains('sv');
   if (sv) splitTake('p360v');
   const el = document.createElement('div'); el.id = 'p360View'; el.className = sv ? 'inpane' : 'full';
-  el.innerHTML = `<div class="p3vh"><b class="p3vk"></b><span class="p3vn"></span><span class="sp"></span>${fromList ? '<button class="p3btn" id="p360VBack">一覧へ</button>' : ''}<button class="p3btn" id="p360VRm" style="display:none">この1枚を外す</button><button class="p3btn" id="p360VClose">閉じる</button></div>
+  el.innerHTML = `<div class="p3vh"><b class="p3vk"></b><span class="p3vn"></span><span class="sp"></span>${fromList ? '<button class="p3btn" id="p360VBack">一覧へ</button>' : ''}<button class="p3btn" id="p360VMv">別番号へ移動</button><button class="p3btn" id="p360VRm" style="display:none">この1枚を外す</button><button class="p3btn" id="p360VClose">閉じる</button></div>
     <iframe class="p3vf" title="360°ビューア"></iframe>`;
   (sv ? paneO : document.body).appendChild(el);
   el.querySelector('#p360VClose').onclick = close360View;
@@ -9363,6 +9377,7 @@ async function open360(v, fromList) {
     const rm = el.querySelector('#p360VRm');
     rm.style.display = t.n > 1 ? '' : 'none';
     rm.onclick = () => remove360Img(it, t.m.id);
+    el.querySelector('#p360VMv').onclick = () => start360Move(it, t.m.id);
   };
   mark(idx);
   v360Msg = async e => {
@@ -9557,6 +9572,31 @@ async function exifTime(f) {
   return null;
 }
 const hhmm = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+/* v228：結びつけの確認画面から、360°写真を360°ビューアで確認する（確認画面は開いたまま） */
+let lkMsg = null;
+function lkPreviewClose() {
+  const el = document.getElementById('lkView'); if (el) el.remove();
+  if (lkMsg) { window.removeEventListener('message', lkMsg); lkMsg = null; }
+}
+function lkPreview(f, t) {
+  lkPreviewClose();
+  const el = document.createElement('div'); el.id = 'lkView';
+  el.innerHTML = `<div class="lvh"><b></b><span></span><button>閉じる（確認画面に戻る）</button></div><iframe title="360°ビューア"></iframe>`;
+  el.querySelector('b').textContent = f.name;
+  el.querySelector('span').textContent = t ? '撮影 ' + hhmm(t) : '';
+  el.querySelector('button').onclick = lkPreviewClose;
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+  document.body.appendChild(el);
+  const fr = el.querySelector('iframe');
+  lkMsg = e => {
+    if (e.source !== fr.contentWindow) return;
+    const d = e.data || {};
+    if (d.type === 'gn-ready') fr.contentWindow.postMessage({ type: 'gn-load', files: [f], idx: 0 }, '*');
+  };
+  window.addEventListener('message', lkMsg);
+  fr.srcdoc = V360_HTML;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('lkView')) { e.stopPropagation(); e.preventDefault(); lkPreviewClose(); } }, true);
 /* 自動で結びつける：写真待ちマーク（タップ順）と、まだ置いていない写真（撮影順）を順番に組にする */
 async function autoLink360() {
   const W = p360Waits();
@@ -9587,15 +9627,17 @@ async function autoLink360() {
     c.innerHTML = `<h3>写真待ちに自動で結びつける</h3>
       <p class="sub">写真待ち ${W.length}個（タップした順）と、読み込んだ写真 ${P.length}枚（撮った順）を、順番に組にしました。ずれていたら「ずらす」で合わせてください。</p>
       <div class="row" style="gap:8px;margin:6px 0"><button data-sh="-1">▲ 前へずらす</button><button data-sh="1">▼ 後ろへずらす</button><span class="sub" style="align-self:center">写真の${off + 1}枚目から使用</span></div>
+      <div class="lkhint">写真の縮小画像をタップすると、360°ビューアで中身を確認できます。</div>
       <div class="lklist">${rows}</div>
       <div class="row" style="margin-top:12px"><button class="pri" data-go>${n}個を結びつける</button><button data-x>やめる</button></div>`;
     W.forEach((v, i) => {
       const p = P[i + off]; if (!p) return;
       const box = c.querySelectorAll('.lk')[i];
       box.querySelector('.lkn').textContent = p.f.name;
+      box.querySelector('.lkim').onclick = e => { e.stopPropagation(); lkPreview(p.f, p.t); };   /* v228：360°ビューアで確認 */
       p360Thumb(p.f).then(u => { const im = box.querySelector('.lkim'); if (u && im) im.innerHTML = `<img src="${u}" alt="">`; });
     });
-    c.querySelector('[data-x]').onclick = close;
+    c.querySelector('[data-x]').onclick = () => { lkPreviewClose(); close(); };
     c.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { off = clamp(off + +b.dataset.sh, 0, maxOff); render(c, close); });
     c.querySelector('[data-go]').onclick = async () => {
       if (!n) { close(); return; }
@@ -9746,7 +9788,7 @@ function moveBar(on, text) {
     b.innerHTML = '<span class="tx"></span><button id="moveCancel">やめる</button>';
     sWrap.appendChild(b);
     ['pointerdown', 'pointerup', 'touchstart'].forEach(ev => b.addEventListener(ev, e => e.stopPropagation()));
-    b.querySelector('#moveCancel').onclick = () => endPhotoMove(true);
+    b.querySelector('#moveCancel').onclick = () => { if (p360Move) end360Move(true); else endPhotoMove(true); };
   }
   if (text) b.querySelector('.tx').innerHTML = text;
   b.classList.toggle('on', on);
@@ -9787,6 +9829,64 @@ async function doPhotoMove(target) {
   openPhoto(target, target.photos.length - 1);
   if (restore && splitWant) setSplit(false);
   toast(pToast, `${tn}番へ移動しました（${tn}番の${target.photos.length}枚目）${removed ? '。写真がなくなった元のピンは削除しました' : ''}`, 4500);
+}
+/* v227：360°写真を別番号（別の360°マーク）へ移動 */
+let p360Move = null;
+function start360Move(v, imgId) {
+  if (photoMove) endPhotoMove();
+  const sv = document.body.classList.contains('sv');
+  if (!sv) close360View();                                       /* 全画面のビューアは閉じて図面でタップ */
+  else setPane('S');
+  p360Move = { v, imgId };
+  const k = p360List().indexOf(v) + 1;
+  moveBar(true, `<b>360°写真を別番号へ移動</b>　移動先の360°マークを図面でタップしてください（いまは 360-${k}）`);
+  const el = p360Els.get(v.id); if (el) el.classList.add('movesrc');
+}
+function end360Move(cancel) {
+  if (!p360Move) return;
+  const el = p360Els.get(p360Move.v.id); if (el) el.classList.remove('movesrc');
+  p360Move = null; moveBar(false);
+  if (cancel) toast(sToast, '移動をやめました');
+}
+async function do360Move(target) {
+  const mv = p360Move; if (!mv) return;
+  const src = mv.v;
+  if (target === src) { toast(sToast, '同じマークです。移動先の別の360°マークをタップしてください'); return; }
+  if (target.wait) { toast(sToast, '写真待ちのマークには移動できません'); return; }
+  const imgs = p360Imgs(src), one = imgs.find(x => x.id === mv.imgId);
+  if (!one) { end360Move(); return; }
+  try {
+    const blob = await DB.get('files', proj.id + '::' + one.id);
+    if (!blob) throw new Error('写真のデータが見つかりません');
+    const nid = 'p3_' + uid();
+    await DB.put('files', blob, proj.id + '::' + nid);
+    if (!target.more) target.more = [];
+    target.more.push({ id: nid, name: one.name, kind: one.kind, takenAt: one.takenAt, src: one.src });
+    let removed = false;
+    if (imgs.length < 2) {                                         /* 1枚だけのマークは消す（写真は移動先に残る） */
+      const a = p360List(), i = a.indexOf(src); if (i >= 0) { a.splice(i, 1); removed = true; }
+      try { await DB.del('files', proj.id + '::' + src.id); } catch (e) { }
+    } else if (one.id === src.id) {                                /* 1枚目を移したら、2枚目を1枚目に繰り上げ */
+      const nx = src.more[0];
+      const b2 = await DB.get('files', proj.id + '::' + nx.id);
+      if (b2) await DB.put('files', b2, proj.id + '::' + src.id);
+      try { await DB.del('files', proj.id + '::' + nx.id); } catch (e) { }
+      Object.assign(src, { name: nx.name, kind: nx.kind, takenAt: nx.takenAt, src: nx.src });
+      src.more = src.more.slice(1);
+    } else {
+      src.more = src.more.filter(x => x.id !== one.id);
+      try { await DB.del('files', proj.id + '::' + one.id); } catch (e) { }
+    }
+    if (src.more && !src.more.length) delete src.more;
+    p360ThumbById.delete(src.id); p360ThumbById.delete(target.id);
+    end360Move();
+    await save(); layoutP360(); p360Draw();
+    const tn = p360List().indexOf(target) + 1;
+    toast(sToast, `360-${tn} へ移動しました（360-${tn}の${p360Imgs(target).length}枚目）${removed ? '。写真がなくなった元のマークは削除しました' : ''}`, 4500);
+  } catch (e) {
+    end360Move();
+    alert('移動できませんでした\n' + (e.message || e));
+  }
 }
 async function removeOnePhoto(m, idx) {
   const pid = m.photos[idx];
