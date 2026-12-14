@@ -239,10 +239,10 @@ body.hastabs .plist{top:calc(var(--tabh) + env(safe-area-inset-top))}
 
 .tbtn.pinvis{gap:3px}
 #vRef,#sNote,#mImg,#sImgAdd{display:none !important}
-.visgrp{display:flex;flex-direction:column;align-items:center;justify-content:center;height:42px;gap:1px;padding:2px 4px 3px;border-radius:10px;background:#252f3b;border:1px solid #344152}
-.visgrp .vgb{display:flex;gap:3px}
-#sheet .bar .visgrp .tbtn.pinvis{min-width:30px;height:26px;padding:0 2px;border-radius:7px}
-.visgrp > small{font-size:10px;line-height:1;color:var(--text-dim);margin-top:1px}
+.visgrp{display:flex;align-items:center}
+.visgrp .vgb{display:flex;gap:4px}
+#sheet .bar .visgrp .tbtn.pinvis{min-width:44px;gap:2px}
+.tbtn.pinvis .pvi{--pvs:20px}
 .tbtn.pinvis .pvi{width:var(--pvs,21px);height:var(--pvs,21px);border-radius:50%;background:#ff9f1a;color:#2a1a00;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(var(--pvs,21px) * .36);box-shadow:0 1px 3px rgba(0,0,0,.5);transition:.15s}
 .tbtn.pinvis .pvi svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2.2}
 .tbtn.pinvis.on{background:#232d39;box-shadow:inset 0 0 0 2px #ff9f1a}
@@ -925,7 +925,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <h1 id="homeTitle">SANEI_現場NOTE</h1>
       <p>PDFの上に、どこから・どの向きに撮ったかを残します。図面にも写真にも朱書きでき、丸ごとエクスポートしてパソコンでも同じ画面で開けます。</p>
       <div class="sub" id="swMsg" style="margin-top:12px">オフライン対応：確認中…</div>
-      <div class="sub" id="verMsg">アプリの版：225（2026/12/14）</div>
+      <div class="sub" id="verMsg">アプリの版：226（2026/12/14）</div>
       <div class="safe" id="safeBox"></div>
     </div>
     <div class="actions">
@@ -963,7 +963,7 @@ body.shotting #selBar,body.shotting #p3DropHint,body.shotting .banner,body.shott
       <button class="tbtn" id="vSplit" title="画面を左右に分けて、左に図面、右に写真・写真一覧・拡大コピー・白紙・メモ・質問事項・チェックシートを表示します"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M12 4.5v15"/></svg><small>2分割</small></button>
       <button class="tbtn" id="vRef" title="この図面に資料PDFを保存して開きます"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><small>資料</small></button>
     <div class="sp"></div>
-    <div class="visgrp"><div class="vgb"><button class="tbtn on pinvis" id="vQuick" title="写真のピンを表示／非表示"><span class="pvi cam"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H8l1.2-2h5.6L16 7h3.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.2"/></svg></span></button><button class="tbtn on pinvis" id="vQ360" title="360°写真のマークを表示／非表示"><span class="pvi">360</span></button></div><small>表示</small></div>
+    <div class="visgrp"><div class="vgb"><button class="tbtn on pinvis" id="vQuick" title="写真のピンを表示／非表示"><span class="pvi cam"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H8l1.2-2h5.6L16 7h3.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.2"/></svg></span><small>表示</small></button><button class="tbtn on pinvis" id="vQ360" title="360°写真のマークを表示／非表示"><span class="pvi">360</span><small>表示</small></button></div></div>
     <button class="tbtn on" id="vLock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><small>ピン固定</small></button>
     <button class="tbtn" id="vFav" title="★を付けた写真のピンだけを表示します"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></svg><small>お気に入りを表示</small></button>
     <button class="tbtn" id="sPrev"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
